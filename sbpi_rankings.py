@@ -749,9 +749,9 @@ def generate_social_graphics(df, week_num, today, small_sample, avg_games, fg_av
     print(f"  ✓ Full rankings card:  {p1}")
 
     # ══════════════════════════════════════════════════════════════
-    # CARD 2 — Top 10 detail  (1080 × 1080)
+    # CARD 2 — Top 10 detail  (1080 × 1600)
     # ══════════════════════════════════════════════════════════════
-    W2, H2 = 1080, 1080
+    W2, H2 = 1080, 1600
     img2 = Image.new("RGB", (W2, H2), BG)
     d2   = ImageDraw.Draw(img2)
 
@@ -762,16 +762,20 @@ def generate_social_graphics(df, week_num, today, small_sample, avg_games, fg_av
         None,
     )
 
-    # Category bar config
+    # Category config
     CAT_COLS   = ["cat1", "cat2", "cat3", "cat4", "cat5"]
     CAT_LABELS = ["CON",  "RUN",  "SIT",  "MFG",  "GB" ]
     CAT_MAX    = [25,      25,     20,     15,     10   ]
     CAT_CLR    = [GOLD, TEAL, (80, 200, 120), (220, 110, 60), (160, 100, 220)]
+    CAT_FULL   = ["Contact & Disc", "Baserunning", "Situational", "Mfg Runs", "GB Profile"]
 
-    BAR_X2   = 430
-    BAR_END2 = W2 - PAD
-    BAR_W2   = BAR_END2 - BAR_X2
-    ROW2     = 88
+    # Layout cols
+    C2_BADGE  = PAD + 26           # rank circle center-x
+    C2_NAME   = PAD + 58           # team name / stats start
+    C2_BAR    = PAD + 58           # bar starts at same left edge
+    C2_BAREND = W2 - PAD
+    C2_BARW   = C2_BAREND - C2_BAR
+    ROW2      = 122                # px per team row
 
     for _, row in df.head(10).iterrows():
         rk   = int(row["rank"])
@@ -780,44 +784,124 @@ def generate_social_graphics(df, week_num, today, small_sample, avg_games, fg_av
         rc   = tier_color(rk)
 
         if rk % 2 == 0:
-            d2.rectangle([0, y - 4, W2, y + ROW2 - 4], fill=BG2)
+            d2.rectangle([0, y - 2, W2, y + ROW2 - 2], fill=BG2)
 
-        # Rank circle
-        bcx, bcy = PAD + 24, y + 26
-        d2.ellipse([bcx - 22, bcy - 22, bcx + 22, bcy + 22], fill=rc)
-        rs = str(rk)
-        rw_, rh_ = tw(d2, rs, F["rank"]), th(d2, rs, F["rank"])
-        d2.text((bcx - rw_ // 2, bcy - rh_ // 2), rs, font=F["rank"], fill=BG)
+        # ── Rank circle ──────────────────────────────────────────
+        bcy = y + 28
+        d2.ellipse([C2_BADGE - 22, bcy - 22, C2_BADGE + 22, bcy + 22], fill=rc)
+        rs   = str(rk)
+        rw_  = tw(d2, rs, F["rank"])
+        rh_  = th(d2, rs, F["rank"])
+        d2.text((C2_BADGE - rw_ // 2, bcy - rh_ // 2), rs, font=F["rank"], fill=BG)
 
-        # Name + score
-        d2.text((PAD + 58, y + 6),  name,          font=F["body"],  fill=WHITE)
-        d2.text((PAD + 58, y + 34), f"{sbpi:.1f}", font=F["score"], fill=rc)
+        # ── Team name + SBPI score (same line, opposite ends) ────
+        d2.text((C2_NAME, y + 6), name, font=F["body"], fill=WHITE)
+        rx(d2, W2 - PAD, y + 6, f"{sbpi:.1f}", F["score"], rc)
 
-        # Main SBPI bar
-        bw = int((sbpi / 100) * BAR_W2)
-        by = y + 8
-        d2.rectangle([BAR_X2, by, BAR_END2, by + 26], fill=GRID)
-        if bw > 0:
-            d2.rectangle([BAR_X2, by, BAR_X2 + bw, by + 26], fill=rc)
+        # ── Key stats line ───────────────────────────────────────
+        sb_pct = row.get("sb_pct")
+        risp   = row.get("risp_avg")
+        singles_g = row.get("singles_g", 0) or 0
+        sb_g      = row.get("sb_g", 0)      or 0
+        bb_pct    = row.get("bb_pct", 0)    or 0
+        k_pct     = row.get("k_pct", 0)     or 0
+        sac_g     = row.get("sac_g", 0)     or 0
+        sf_g      = row.get("sf_g", 0)      or 0
 
-        # Category mini-bars
-        gap    = 5
-        pw     = (BAR_W2 - gap * (len(CAT_COLS) - 1)) // len(CAT_COLS)
-        mini_y = by + 34
-        px     = BAR_X2
-        for ci, (col, mx, cc, lbl) in enumerate(zip(CAT_COLS, CAT_MAX, CAT_CLR, CAT_LABELS)):
+        sb_str   = f"{sb_g:.2f}/G"
+        if pd.notna(sb_pct): sb_str += f" ({sb_pct:.0f}%)"
+        risp_str = f".{int(round(risp * 1000)):03d}" if pd.notna(risp) and risp > 0 else "—"
+
+        stats_parts = [
+            ("1B/G",  f"{singles_g:.2f}",      WHITE),
+            ("SB",    sb_str,                   WHITE),
+            ("BB%",   f"{bb_pct:.1f}",          WHITE),
+            ("K%",    f"{k_pct:.1f}",           WHITE),
+            ("RISP",  risp_str,                 WHITE),
+            ("SAC",   f"{sac_g:.2f}+{sf_g:.2f}",WHITE),
+        ]
+
+        sx = C2_NAME
+        sy = y + 34
+        for label, val, vc in stats_parts:
+            lbl_w = tw(d2, label + " ", F["xs"])
+            d2.text((sx, sy), label, font=F["xs"], fill=SUB)
+            d2.text((sx + lbl_w, sy), val + "  ", font=F["xs"], fill=vc)
+            sx += lbl_w + tw(d2, val + "  ", F["xs"])
+            if sx > W2 - PAD - 60:
+                break  # don't overflow
+
+        # ── Main SBPI bar ────────────────────────────────────────
+        bw2 = int((sbpi / 100) * C2_BARW)
+        by2 = y + 58
+        d2.rectangle([C2_BAR, by2, C2_BAREND, by2 + 20], fill=GRID)
+        if bw2 > 0:
+            d2.rectangle([C2_BAR, by2, C2_BAR + bw2, by2 + 20], fill=rc)
+
+        # ── Category mini-bars ───────────────────────────────────
+        gap2   = 6
+        pw2    = (C2_BARW - gap2 * (len(CAT_COLS) - 1)) // len(CAT_COLS)
+        mini_y = by2 + 26
+        px2    = C2_BAR
+        for col, mx, cc, lbl in zip(CAT_COLS, CAT_MAX, CAT_CLR, CAT_LABELS):
             val = float(row.get(col, 0) or 0)
-            fw  = int((val / mx) * pw)
-            d2.rectangle([px, mini_y, px + pw, mini_y + 9], fill=GRID)
+            fw  = int((val / mx) * pw2)
+            d2.rectangle([px2, mini_y, px2 + pw2, mini_y + 10], fill=GRID)
             if fw > 0:
-                d2.rectangle([px, mini_y, px + fw, mini_y + 9], fill=cc)
-            lw = tw(d2, lbl, F["xs"])
-            d2.text((px + (pw - lw) // 2, mini_y + 11), lbl, font=F["xs"], fill=SUB)
-            px += pw + gap
+                d2.rectangle([px2, mini_y, px2 + fw, mini_y + 10], fill=cc)
+            lw2 = tw(d2, lbl, F["xs"])
+            d2.text((px2 + (pw2 - lw2) // 2, mini_y + 13), lbl, font=F["xs"], fill=SUB)
+            px2 += pw2 + gap2
 
         y += ROW2
 
-    draw_footer(d2, W2, y + 10, small_sample, avg_games)
+    # ── Scoring logic footer ──────────────────────────────────────
+    y += 16
+    d2.rectangle([PAD, y, W2 - PAD, y + 2], fill=GOLD)
+    y += 16
+
+    cx(d2, W2 // 2, y, "HOW IT'S SCORED", F["h3"], WHITE)
+    y += 32
+
+    for line in [
+        "Each stat ranks all 30 teams (1–30). Best team = 30 pts.",
+        "Scores averaged within each category, normalized to its point ceiling.",
+        "Six categories sum to a final SBPI out of 100.",
+    ]:
+        cx(d2, W2 // 2, y, line, F["sm"], SUB)
+        y += 24
+    y += 10
+
+    # Category weight pills
+    pill_items = list(zip(["CON", "RUN", "SIT", "MFG", "GB", "BONUS"],
+                          [25, 25, 20, 15, 10, 5],
+                          CAT_CLR + [(200, 80, 80)]))
+    pill_gap  = 10
+    pill_h    = 30
+    pill_pad  = 14
+    total_pill_w = sum(tw(d2, f"{lbl} {pts}", F["xs"]) + pill_pad * 2 for lbl, pts, _ in pill_items) \
+                   + pill_gap * (len(pill_items) - 1)
+    px3 = (W2 - total_pill_w) // 2
+
+    for lbl, pts, cc in pill_items:
+        txt   = f"{lbl} {pts}"
+        pw3   = tw(d2, txt, F["xs"]) + pill_pad * 2
+        d2.rounded_rectangle([px3, y, px3 + pw3, y + pill_h], radius=6, fill=cc)
+        tw3   = tw(d2, txt, F["xs"])
+        th3   = th(d2, txt, F["xs"])
+        d2.text((px3 + pill_pad, y + (pill_h - th3) // 2), txt, font=F["xs"], fill=BG)
+        px3  += pw3 + pill_gap
+
+    y += pill_h + 20
+
+    d2.rectangle([PAD, y, W2 - PAD, y + 1], fill=GRID)
+    y += 14
+
+    if small_sample:
+        cx(d2, W2 // 2, y, f"Early season · {avg_games:.0f} games median · rankings volatile", F["xs"], GOLD)
+        y += 20
+    cx(d2, W2 // 2, y, "Data: MLB Stats API  ·  github.com/jamesonphilip/sbpi-rankings", F["xs"], SUB)
+
     p2 = f"{OUT_DIR}/sbpi_top10_{today}.png"
     img2.save(p2)
     print(f"  ✓ Top 10 detail card:  {p2}")
