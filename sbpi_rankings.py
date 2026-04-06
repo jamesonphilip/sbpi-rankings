@@ -9,7 +9,7 @@ import subprocess
 import sys
 
 def install_packages():
-    packages = ["pybaseball", "pandas", "requests", "numpy", "tabulate"]
+    packages = ["pybaseball", "pandas", "requests", "numpy", "tabulate", "Pillow"]
     print("Checking/installing dependencies...")
     subprocess.check_call(
         [sys.executable, "-m", "pip", "install"] + packages
@@ -20,6 +20,7 @@ def install_packages():
 
 install_packages()
 
+import os
 import requests
 import pandas as pd
 import numpy as np
@@ -32,6 +33,7 @@ TODAY    = date.today()
 SEASON   = TODAY.year
 MLB_API  = "https://statsapi.mlb.com/api/v1"
 TIMEOUT  = 15
+OUT_DIR  = os.path.dirname(os.path.abspath(__file__))
 
 CATEGORY_CEILINGS = {"cat1": 25, "cat2": 25, "cat3": 20, "cat4": 15, "cat5": 10, "cat6": 5}
 
@@ -577,11 +579,362 @@ def main():
     print("\n" + "=" * 60)
     print(output)
 
-    # Save
-    out_path = f"/Users/jameson/Desktop/sbpi_rankings_{TODAY}.md"
+    # Save markdown
+    out_path = f"{OUT_DIR}/sbpi_rankings_{TODAY}.md"
     with open(out_path, "w") as f:
         f.write(output)
     print(f"\n\n✓ Saved: {out_path}")
+
+    # Generate social graphics
+    print("\nGenerating social graphics...")
+    generate_social_graphics(df, week_num, TODAY, small_sample, avg_games, fg_available)
+
+
+# ── Social Graphics ───────────────────────────────────────────────────────────
+
+def generate_social_graphics(df, week_num, today, small_sample, avg_games, fg_available):
+    """Generate 3 social-ready PNG cards."""
+    try:
+        from PIL import Image, ImageDraw, ImageFont
+    except ImportError:
+        print("  [SKIP] Pillow not available.")
+        return
+
+    # ── Palette ───────────────────────────────────────────────────
+    BG     = (10,  22,  40)
+    BG2    = (16,  30,  52)
+    GOLD   = (245, 166,  35)
+    WHITE  = (255, 255, 255)
+    SUB    = (130, 148, 165)
+    GRID   = (28,  45,  68)
+    TEAL   = (0,   163, 224)
+    BLUE   = (74,  143, 204)
+    SLATE  = (80,  98,  118)
+
+    def tier_color(rank):
+        if rank <= 5:  return GOLD
+        if rank <= 15: return TEAL
+        if rank <= 25: return BLUE
+        return SLATE
+
+    # ── Font loader ───────────────────────────────────────────────
+    def gf(size, bold=False):
+        candidates = [
+            ("/System/Library/Fonts/SFNSDisplay.ttf", 0),
+            ("/System/Library/Fonts/SFNSText.ttf", 0),
+            ("/System/Library/Fonts/Helvetica.ttc", 1 if bold else 0),
+            ("/Library/Fonts/Arial Bold.ttf" if bold else "/Library/Fonts/Arial.ttf", 0),
+            ("/System/Library/Fonts/Geneva.ttf", 0),
+        ]
+        for path, idx in candidates:
+            if os.path.exists(path):
+                try:
+                    return ImageFont.truetype(path, size, index=idx)
+                except Exception:
+                    pass
+        try:
+            return ImageFont.load_default(size=size)
+        except Exception:
+            return ImageFont.load_default()
+
+    F = {
+        "title":  gf(50, bold=True),
+        "h2":     gf(28, bold=True),
+        "h3":     gf(22, bold=True),
+        "body":   gf(22),
+        "sm":     gf(17),
+        "xs":     gf(14),
+        "rank":   gf(19, bold=True),
+        "score":  gf(23, bold=True),
+    }
+
+    def tw(d, text, font):
+        bb = d.textbbox((0, 0), text, font=font)
+        return bb[2] - bb[0]
+
+    def th(d, text, font):
+        bb = d.textbbox((0, 0), text, font=font)
+        return bb[3] - bb[1]
+
+    def cx(d, cx_, y, text, font, color):
+        w = tw(d, text, font)
+        d.text((cx_ - w // 2, y), text, font=font, fill=color)
+
+    def rx(d, rx_, y, text, font, color):
+        w = tw(d, text, font)
+        d.text((rx_ - w, y), text, font=font, fill=color)
+
+    PAD = 44
+
+    def draw_header(d, W, title, subtitle, label, y=38):
+        cx(d, W // 2, y, title, F["title"], WHITE)
+        y += 64
+        cx(d, W // 2, y, subtitle, F["h3"], GOLD)
+        y += 32
+        if label:
+            cx(d, W // 2, y, label, F["sm"], SUB)
+            y += 26
+        d.rectangle([PAD, y, W - PAD, y + 2], fill=GOLD)
+        return y + 14
+
+    def draw_footer(d, W, y, small_sample, avg_games):
+        d.rectangle([PAD, y, W - PAD, y + 1], fill=GRID)
+        y += 14
+        if small_sample:
+            warn = f"Early season · {avg_games:.0f} games median · rankings volatile"
+            cx(d, W // 2, y, warn, F["xs"], GOLD)
+            y += 22
+        cx(d, W // 2, y, "Data: MLB Stats API  ·  github.com/jamesonphilip/sbpi-rankings", F["xs"], SUB)
+
+    # ══════════════════════════════════════════════════════════════
+    # CARD 1 — Full 30-team rankings  (1080 × 1920)
+    # ══════════════════════════════════════════════════════════════
+    W1, H1 = 1080, 1920
+    img1 = Image.new("RGB", (W1, H1), BG)
+    d1   = ImageDraw.Draw(img1)
+
+    y = draw_header(
+        d1, W1,
+        "SMALL BALL POWER INDEX",
+        f"Week {week_num}  ·  {today.strftime('%B %d, %Y')}",
+        "All 30 MLB Teams  ·  Season-to-Date",
+    )
+
+    # Column header row
+    C_RANK = PAD
+    C_TEAM = PAD + 58
+    C_SCOR = W1 - PAD - 240
+    C_BAR  = C_SCOR + 70
+    BAR_W1 = W1 - PAD - C_BAR
+
+    d1.text((C_RANK, y), "#",    font=F["xs"], fill=SUB)
+    d1.text((C_TEAM, y), "TEAM", font=F["xs"], fill=SUB)
+    rx(d1, C_SCOR + 58, y, "SBPI", F["xs"], SUB)
+    y += 20
+    d1.rectangle([PAD, y, W1 - PAD, y + 1], fill=GRID)
+    y += 8
+
+    ROW = 50
+    for _, row in df.iterrows():
+        rk   = int(row["rank"])
+        name = SHORT_NAMES.get(row["team_name"], row["team_name"])
+        sbpi = row["sbpi"]
+        rc   = tier_color(rk)
+
+        if rk % 2 == 0:
+            d1.rectangle([0, y - 4, W1, y + ROW - 4], fill=BG2)
+
+        # Rank
+        rs = str(rk)
+        d1.text((C_RANK + max(0, 28 - tw(d1, rs, F["rank"])), y + 7), rs, font=F["rank"], fill=rc)
+
+        # Team
+        d1.text((C_TEAM, y + 7), name, font=F["body"], fill=WHITE)
+
+        # Score
+        rx(d1, C_SCOR + 60, y + 7, f"{sbpi:.1f}", F["score"], rc)
+
+        # Bar
+        bw = int((sbpi / 100) * BAR_W1)
+        by = y + 13
+        d1.rectangle([C_BAR, by, C_BAR + BAR_W1, by + 22], fill=GRID)
+        if bw > 0:
+            d1.rectangle([C_BAR, by, C_BAR + bw, by + 22], fill=rc)
+
+        y += ROW
+
+    draw_footer(d1, W1, y + 12, small_sample, avg_games)
+    p1 = f"{OUT_DIR}/sbpi_full_{today}.png"
+    img1.save(p1)
+    print(f"  ✓ Full rankings card:  {p1}")
+
+    # ══════════════════════════════════════════════════════════════
+    # CARD 2 — Top 10 detail  (1080 × 1080)
+    # ══════════════════════════════════════════════════════════════
+    W2, H2 = 1080, 1080
+    img2 = Image.new("RGB", (W2, H2), BG)
+    d2   = ImageDraw.Draw(img2)
+
+    y = draw_header(
+        d2, W2,
+        "SMALL BALL POWER INDEX",
+        f"Top 10  ·  Week {week_num}  ·  {today.strftime('%B %d, %Y')}",
+        None,
+    )
+
+    # Category bar config
+    CAT_COLS   = ["cat1", "cat2", "cat3", "cat4", "cat5"]
+    CAT_LABELS = ["CON",  "RUN",  "SIT",  "MFG",  "GB" ]
+    CAT_MAX    = [25,      25,     20,     15,     10   ]
+    CAT_CLR    = [GOLD, TEAL, (80, 200, 120), (220, 110, 60), (160, 100, 220)]
+
+    BAR_X2   = 430
+    BAR_END2 = W2 - PAD
+    BAR_W2   = BAR_END2 - BAR_X2
+    ROW2     = 88
+
+    for _, row in df.head(10).iterrows():
+        rk   = int(row["rank"])
+        name = SHORT_NAMES.get(row["team_name"], row["team_name"])
+        sbpi = row["sbpi"]
+        rc   = tier_color(rk)
+
+        if rk % 2 == 0:
+            d2.rectangle([0, y - 4, W2, y + ROW2 - 4], fill=BG2)
+
+        # Rank circle
+        bcx, bcy = PAD + 24, y + 26
+        d2.ellipse([bcx - 22, bcy - 22, bcx + 22, bcy + 22], fill=rc)
+        rs = str(rk)
+        rw_, rh_ = tw(d2, rs, F["rank"]), th(d2, rs, F["rank"])
+        d2.text((bcx - rw_ // 2, bcy - rh_ // 2), rs, font=F["rank"], fill=BG)
+
+        # Name + score
+        d2.text((PAD + 58, y + 6),  name,          font=F["body"],  fill=WHITE)
+        d2.text((PAD + 58, y + 34), f"{sbpi:.1f}", font=F["score"], fill=rc)
+
+        # Main SBPI bar
+        bw = int((sbpi / 100) * BAR_W2)
+        by = y + 8
+        d2.rectangle([BAR_X2, by, BAR_END2, by + 26], fill=GRID)
+        if bw > 0:
+            d2.rectangle([BAR_X2, by, BAR_X2 + bw, by + 26], fill=rc)
+
+        # Category mini-bars
+        gap    = 5
+        pw     = (BAR_W2 - gap * (len(CAT_COLS) - 1)) // len(CAT_COLS)
+        mini_y = by + 34
+        px     = BAR_X2
+        for ci, (col, mx, cc, lbl) in enumerate(zip(CAT_COLS, CAT_MAX, CAT_CLR, CAT_LABELS)):
+            val = float(row.get(col, 0) or 0)
+            fw  = int((val / mx) * pw)
+            d2.rectangle([px, mini_y, px + pw, mini_y + 9], fill=GRID)
+            if fw > 0:
+                d2.rectangle([px, mini_y, px + fw, mini_y + 9], fill=cc)
+            lw = tw(d2, lbl, F["xs"])
+            d2.text((px + (pw - lw) // 2, mini_y + 11), lbl, font=F["xs"], fill=SUB)
+            px += pw + gap
+
+        y += ROW2
+
+    draw_footer(d2, W2, y + 10, small_sample, avg_games)
+    p2 = f"{OUT_DIR}/sbpi_top10_{today}.png"
+    img2.save(p2)
+    print(f"  ✓ Top 10 detail card:  {p2}")
+
+    # ══════════════════════════════════════════════════════════════
+    # CARD 3 — SBPI Explainer  (1080 × 1350)
+    # ══════════════════════════════════════════════════════════════
+    W3, H3 = 1080, 1350
+    img3 = Image.new("RGB", (W3, H3), BG)
+    d3   = ImageDraw.Draw(img3)
+
+    y = 44
+    cx(d3, W3 // 2, y, "SMALL BALL POWER INDEX", F["title"], WHITE)
+    y += 64
+    cx(d3, W3 // 2, y, "How is the SBPI calculated?", F["h2"], GOLD)
+    y += 38
+    for line in [
+        "A weekly composite metric ranking all 30 MLB teams",
+        "on their tendency to manufacture runs through contact,",
+        "baserunning, and situational play — not home runs.",
+        "Higher SBPI = stronger small-ball identity.  Scale: 0–100.",
+    ]:
+        cx(d3, W3 // 2, y, line, F["sm"], SUB)
+        y += 24
+    y += 10
+    d3.rectangle([PAD, y, W3 - PAD, y + 2], fill=GOLD)
+    y += 18
+
+    # Category blocks
+    CATS = [
+        ("CONTACT & DISCIPLINE",     "25 pts", GOLD,
+         "1B/G  ·  Walk %  ·  K% (lower=better)  ·  Pitches/PA"),
+        ("BASERUNNING & STOLEN BASES","25 pts", TEAL,
+         "SB/G  ·  SB Success %  ·  Extra Bases Taken %  ·  Outs on Base"),
+        ("SITUATIONAL EXECUTION",    "20 pts", (80, 200, 120),
+         "Sacrifice Bunts/G  ·  Sac Flies/G  ·  RISP Batting Average"),
+        ("MANUFACTURING RUNS",       "15 pts", (220, 110, 60),
+         "Runs per HR  ·  % Non-HR Runs  ·  LOB per Game (lower=better)"),
+        ("GROUND BALL PROFILE",      "10 pts", (160, 100, 220),
+         "GB%  ·  Infield Hit %  ·  Overall Contact %"),
+        ("SMALL BALL IDENTITY BONUS", "5 pts", (200, 80, 80),
+         "Top-10 SB/G  ·  Top-10 SAC+SF/G  ·  SB%>78%  ·  Power-light"),
+    ]
+
+    for cat_name, pts, color, stats_line in CATS:
+        # Color stripe
+        d3.rectangle([PAD, y, PAD + 6, y + 64], fill=color)
+        d3.text((PAD + 18, y + 4),  cat_name,   font=F["h3"],  fill=WHITE)
+        rx(d3, W3 - PAD,  y + 4,  pts,          F["h3"],  color)
+        d3.text((PAD + 18, y + 36), stats_line,  font=F["sm"],  fill=SUB)
+        y += 74
+        d3.rectangle([PAD, y, W3 - PAD, y + 1], fill=GRID)
+        y += 14
+
+    # Scoring method
+    y += 8
+    cx(d3, W3 // 2, y, "SCORING METHOD", F["h3"], WHITE)
+    y += 32
+    for line in [
+        "Each stat ranks all 30 teams (1–30). Best team = 30 points.",
+        "Scores averaged within each category, normalized to its ceiling.",
+        "Six categories sum to a final SBPI out of 100.",
+        "All stats are season aggregates — no situational weighting.",
+    ]:
+        cx(d3, W3 // 2, y, line, F["sm"], SUB)
+        y += 24
+
+    y += 14
+    d3.rectangle([PAD, y, W3 - PAD, y + 2], fill=GOLD)
+    y += 16
+    cx(d3, W3 // 2, y, f"Updated weekly  ·  Data: MLB Stats API + FanGraphs", F["sm"], SUB)
+    y += 26
+    cx(d3, W3 // 2, y, "github.com/jamesonphilip/sbpi-rankings", F["sm"], GOLD)
+
+    p3 = f"{OUT_DIR}/sbpi_explainer_{today}.png"
+    img3.save(p3)
+    print(f"  ✓ Explainer card:      {p3}")
+
+    # ── Written explainer (caption-ready text) ────────────────────
+    explainer_text = f"""SMALL BALL POWER INDEX — SBPI Explainer
+Week {week_num} · {today.strftime('%B %d, %Y')}
+
+What is the SBPI?
+A weekly composite metric ranking all 30 MLB teams on how well they manufacture runs through contact, baserunning, and situational play — without relying on home runs. Higher SBPI = stronger small-ball identity.
+
+HOW IT'S SCORED (0–100 scale):
+
+⚾ CONTACT & DISCIPLINE — 25 pts
+Singles/G · Walk % · Strikeout % (lower=better) · Pitches/PA
+
+🏃 BASERUNNING & STOLEN BASES — 25 pts
+SB/G · SB Success % · Extra Bases Taken % · Outs on Base
+
+🎯 SITUATIONAL EXECUTION — 20 pts
+Sacrifice Bunts/G · Sac Flies/G · Batting Avg with RISP
+
+🏭 MANUFACTURING RUNS — 15 pts
+Runs per HR · % of Runs Without HR · LOB/G (lower=better)
+
+⛏ GROUND BALL PROFILE — 10 pts
+GB% · Infield Hit % · Overall Contact %
+
+🌟 SMALL BALL IDENTITY BONUS — 5 pts
+Top-10 in SB, SAC+SF, elite SB%, power-light offense
+
+SCORING METHOD:
+Each stat ranks all 30 teams. Best = 30 pts, worst = 1 pt.
+Scores averaged within each category and normalized to its ceiling.
+Categories sum to final SBPI out of 100.
+
+Data: MLB Stats API + FanGraphs via pybaseball
+Updated weekly · github.com/jamesonphilip/sbpi-rankings
+"""
+    ep = f"{OUT_DIR}/sbpi_explainer_{today}.txt"
+    with open(ep, "w") as f:
+        f.write(explainer_text)
+    print(f"  ✓ Explainer text:      {ep}")
 
 
 if __name__ == "__main__":
