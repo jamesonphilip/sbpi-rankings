@@ -434,16 +434,22 @@ def main():
     for col, weight, inverse in SBPI_STATS:
         if col not in df.columns or df[col].notna().sum() < 5:
             continue
-        ranked = df[col].rank(ascending=not inverse, method="min", na_option="bottom")
+        ranked = df[col].rank(ascending=not inverse, method="min", na_option="bottom").astype(int)
+        df[f"rank_{col}"]  = ranked
         df[f"score_{col}"] = ((ranked / 30) * weight).round(2)
         df["sbpi"] += df[f"score_{col}"]
 
-    # Keep individual scores accessible for graphics
+    # Keep individual scores and ranks accessible for graphics
     df["cat_sac"]     = df.get("score_sac_g",     pd.Series(0.0, index=df.index))
     df["cat_sf"]      = df.get("score_sf_g",      pd.Series(0.0, index=df.index))
     df["cat_sb"]      = df.get("score_sb_g",      pd.Series(0.0, index=df.index))
     df["cat_doubles"] = df.get("score_doubles_g", pd.Series(0.0, index=df.index))
     df["cat_contact"] = df.get("score_contact_g", pd.Series(0.0, index=df.index))
+    df["rnk_sac"]     = df.get("rank_sac_g",     pd.Series(0, index=df.index))
+    df["rnk_sb"]      = df.get("rank_sb_g",      pd.Series(0, index=df.index))
+    df["rnk_sf"]      = df.get("rank_sf_g",      pd.Series(0, index=df.index))
+    df["rnk_doubles"] = df.get("rank_doubles_g", pd.Series(0, index=df.index))
+    df["rnk_contact"] = df.get("rank_contact_g", pd.Series(0, index=df.index))
 
     df = df.sort_values("sbpi", ascending=False).reset_index(drop=True)
     df["rank"] = df.index + 1
@@ -869,38 +875,32 @@ def generate_social_graphics(df, week_num, today, small_sample, avg_games, fg_av
         if pd.notna(sb_pct): sb_val += f" ({sb_pct:.0f}%)"
         risp_val = f".{int(round(risp*1000)):03d}" if pd.notna(risp) and risp > 0 else "—"
 
-        # Per-stat scores from new flat model
-        sc_sac     = row.get("cat_sac",     0) or 0
-        sc_sf      = row.get("cat_sf",      0) or 0
-        sc_sb      = row.get("cat_sb",      0) or 0
-        sc_doubles = row.get("cat_doubles", 0) or 0
-        sc_contact = row.get("cat_contact", 0) or 0
+        # Per-stat ranks (1–30)
+        rk_sac     = int(row.get("rnk_sac",     0) or 0)
+        rk_sb      = int(row.get("rnk_sb",      0) or 0)
+        rk_sf      = int(row.get("rnk_sf",      0) or 0)
+        rk_doubles = int(row.get("rnk_doubles", 0) or 0)
+        rk_contact = int(row.get("rnk_contact", 0) or 0)
 
         sac_g = row.get("sac_g", 0) or 0
         sf_g  = row.get("sf_g",  0) or 0
-        # stat · value · badge · badge color  (order matches weight ranking)
+        # stat · value · rank/30  (order matches weight ranking)
         stats5 = [
-            ("SAC",  f"{sac_g:.2f}/G",    f"{sc_sac:.1f}/30",  GOLD),
-            ("SB",   sb_val,              f"{sc_sb:.1f}/25",   TEAL),
-            ("SF",   f"{sf_g:.2f}/G",     f"{sc_sf:.1f}/20",   (80, 200, 120)),
-            ("2B/G", f"{doubles_g:.2f}",  f"{sc_doubles:.1f}/15", (220, 110, 60)),
-            ("1B+BB", f"{(row.get('contact_g',0) or 0):.2f}/G", f"{sc_contact:.1f}/10", (160, 100, 220)),
+            ("SAC",   f"{sac_g:.2f}/G",                              f"{rk_sac}/30"),
+            ("SB",    sb_val,                                         f"{rk_sb}/30"),
+            ("SF",    f"{sf_g:.2f}/G",                               f"{rk_sf}/30"),
+            ("2B/G",  f"{doubles_g:.2f}",                            f"{rk_doubles}/30"),
+            ("1B+BB", f"{(row.get('contact_g',0) or 0):.2f}/G",     f"{rk_contact}/30"),
         ]
 
-        F_BADGE = gf(12, bold=True)
-        stat_y  = name_y + 34
-        stat_x  = NAME_X2
-        for lbl4, val4, badge, badge_clr in stats5:
-            d2.text((stat_x, stat_y),      lbl4, font=F_SLBL, fill=SUB)
-            d2.text((stat_x, stat_y + 17), val4, font=F_SVAL, fill=WHITE)
-            adv = tw(d2, val4, F_SVAL)
-            if badge and badge_clr:
-                bx   = stat_x + adv + 6
-                bw_b = tw(d2, badge, F_BADGE) + 8
-                d2.rounded_rectangle([bx, stat_y + 19, bx + bw_b, stat_y + 33],
-                                     radius=3, fill=badge_clr)
-                d2.text((bx + 4, stat_y + 20), badge, font=F_BADGE, fill=BG)
-                adv += bw_b + 14
+        F_RNK  = gf(12, bold=True)
+        stat_y = name_y + 34
+        stat_x = NAME_X2
+        for lbl4, val4, rnk_txt in stats5:
+            d2.text((stat_x, stat_y),      lbl4,    font=F_SLBL, fill=SUB)
+            d2.text((stat_x, stat_y + 17), val4,    font=F_SVAL, fill=WHITE)
+            d2.text((stat_x, stat_y + 33), rnk_txt, font=F_RNK,  fill=GOLD)
+            adv = max(tw(d2, val4, F_SVAL), tw(d2, rnk_txt, F_RNK))
             stat_x += adv + 28
             # wrap to second line if needed
             if stat_x > W2 - PAD - 120:
