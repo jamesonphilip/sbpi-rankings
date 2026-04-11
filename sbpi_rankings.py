@@ -878,11 +878,9 @@ def generate_social_graphics(df, week_num, today, small_sample, avg_games, fg_av
 
         sac_g = row.get("sac_g", 0) or 0
         sf_g  = row.get("sf_g",  0) or 0
-        sac_val = f"{sac_g:.2f}B + {sf_g:.2f}SF"
-
         # stat · value · badge · badge color  (order matches weight ranking)
         stats5 = [
-            ("SAC",  sac_val,             f"{sc_sac:.1f}/30",  GOLD),
+            ("SAC",  f"{sac_g:.2f}/G",    f"{sc_sac:.1f}/30",  GOLD),
             ("SF",   f"{sf_g:.2f}/G",     f"{sc_sf:.1f}/25",   TEAL),
             ("SB",   sb_val,              f"{sc_sb:.1f}/20",   (80, 200, 120)),
             ("2B/G", f"{doubles_g:.2f}",  f"{sc_doubles:.1f}/15", (220, 110, 60)),
