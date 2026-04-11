@@ -167,6 +167,7 @@ def get_team_hitting_stats(team_id, team_name, season):
                     pa = ab  # fallback
                 return {
                     "team_name":   team_name,
+                    "team_id":     team_id,
                     "games":       s.get("gamesPlayed", 0),
                     "pa":          pa,
                     "ab":          ab,
@@ -227,6 +228,26 @@ def fetch_all_mlb_stats(season):
             rows.append(row)
 
     return pd.DataFrame(rows)
+
+
+def fetch_standings(season):
+    """Return dict of teamId → 'W-L' string from MLB standings API."""
+    records = {}
+    for league_id in [103, 104]:
+        url = f"{MLB_API}/standings?leagueId={league_id}&season={season}&standingsTypes=regularSeason"
+        try:
+            r = requests.get(url, timeout=TIMEOUT)
+            r.raise_for_status()
+            for record in r.json().get("records", []):
+                for tr in record.get("teamRecords", []):
+                    team_id = tr.get("team", {}).get("id")
+                    w       = tr.get("wins", 0)
+                    l       = tr.get("losses", 0)
+                    if team_id:
+                        records[team_id] = f"{w}-{l}"
+        except Exception as e:
+            print(f"  [WARN] Standings fetch: {e}")
+    return records
 
 
 # ── FanGraphs / pybaseball ────────────────────────────────────────────────────
@@ -325,8 +346,13 @@ def main():
         mlb["runs"].max(),  # HR=0 gets best score
     )
 
-    avg_games   = mlb["games"].median()
+    avg_games    = mlb["games"].median()
     small_sample = avg_games < 14
+
+    # Fetch W-L records and merge on team_id
+    print("  Fetching standings...")
+    standings = fetch_standings(SEASON)
+    mlb["record"] = mlb["team_id"].map(standings).fillna("—")
 
     # ── 2. FanGraphs (optional enhancement) ───────────────────────
     print(f"\n[2/2] FanGraphs via pybaseball...")
@@ -751,8 +777,11 @@ def generate_social_graphics(df, week_num, today, small_sample, avg_games, fg_av
             d.text((BADGE_CX_ - tw(d,rs_,rf_)//2,
                     bcy_       - th(d,rs_,rf_)//2), rs_, font=rf_, fill=BG)
 
-            # Team name
+            # Team name + record
             d.text((NAME_X_, y_ + 7), name_, font=F_C1_NAME, fill=WHITE)
+            rec_ = str(row_.get("record", "—"))
+            d.text((NAME_X_ + tw(d, name_ + "  ", F_C1_NAME), y_ + 11),
+                   rec_, font=F["xs"], fill=SUB)
 
             # Score — right-aligned, vertically centered
             ss_  = f"{sbpi_:.1f}"
@@ -846,9 +875,12 @@ def generate_social_graphics(df, week_num, today, small_sample, avg_games, fg_av
         d2.text((BADGE_CX2 - tw(d2,rs2,F["h3"])//2,
                  bcy2      - th(d2,rs2,F["h3"])//2), rs2, font=F["h3"], fill=BG)
 
-        # Team name — vertically centered in top half of row
+        # Team name + record
         name_y = y + 12
         d2.text((NAME_X2, name_y), name, font=F_NAME, fill=WHITE)
+        rec = str(row.get("record", "—"))
+        d2.text((NAME_X2 + tw(d2, name + "  ", F_NAME), name_y + 5),
+                rec, font=F["sm"], fill=SUB)
 
         # SBPI score — large, right-aligned, vertically centered
         ss = f"{sbpi:.1f}"
