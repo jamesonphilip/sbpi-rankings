@@ -801,24 +801,26 @@ def generate_social_graphics(df, week_num, today, small_sample, avg_games, fg_av
         # ── Key stats line ───────────────────────────────────────
         sb_pct = row.get("sb_pct")
         risp   = row.get("risp_avg")
-        singles_g = row.get("singles_g", 0) or 0
-        sb_g      = row.get("sb_g", 0)      or 0
-        bb_pct    = row.get("bb_pct", 0)    or 0
-        k_pct     = row.get("k_pct", 0)     or 0
-        sac_g     = row.get("sac_g", 0)     or 0
-        sf_g      = row.get("sf_g", 0)      or 0
+        singles_g  = row.get("singles_g", 0) or 0
+        doubles_g  = (row.get("doubles", 0) or 0) / max(row.get("games", 1), 1)
+        sb_g       = row.get("sb_g", 0)      or 0
+        bb_pct     = row.get("bb_pct", 0)    or 0
+        k_pct      = row.get("k_pct", 0)     or 0
+        sac_g      = row.get("sac_g", 0)     or 0
+        sf_g       = row.get("sf_g", 0)      or 0
 
         sb_str   = f"{sb_g:.2f}/G"
         if pd.notna(sb_pct): sb_str += f" ({sb_pct:.0f}%)"
         risp_str = f".{int(round(risp * 1000)):03d}" if pd.notna(risp) and risp > 0 else "—"
 
         stats_parts = [
-            ("1B/G",  f"{singles_g:.2f}",      WHITE),
-            ("SB",    sb_str,                   WHITE),
-            ("BB%",   f"{bb_pct:.1f}",          WHITE),
-            ("K%",    f"{k_pct:.1f}",           WHITE),
-            ("RISP",  risp_str,                 WHITE),
-            ("SAC",   f"{sac_g:.2f}+{sf_g:.2f}",WHITE),
+            ("1B/G",  f"{singles_g:.2f}",        WHITE),
+            ("2B/G",  f"{doubles_g:.2f}",         WHITE),
+            ("SB",    sb_str,                     WHITE),
+            ("BB%",   f"{bb_pct:.1f}",            WHITE),
+            ("K%",    f"{k_pct:.1f}",             WHITE),
+            ("RISP",  risp_str,                   WHITE),
+            ("SAC",   f"{sac_g:.2f}+{sf_g:.2f}", WHITE),
         ]
 
         sx = C2_NAME
