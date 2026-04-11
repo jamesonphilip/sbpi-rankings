@@ -410,8 +410,8 @@ def main():
     #
     # Weights (heaviest → lightest), summing to 100:
     #   1. Sac Bunts/G    — 30 pts
-    #   2. Sac Flies/G    — 25 pts
-    #   3. Stolen Bases/G — 20 pts
+    #   2. Stolen Bases/G — 25 pts
+    #   3. Sac Flies/G    — 20 pts
     #   4. Doubles/G      — 15 pts
     #   5. Singles+Walks/G— 10 pts
     #
@@ -420,8 +420,8 @@ def main():
 
     SBPI_STATS = [
         ("sac_g",       30, False),   # Sac Bunts/G
-        ("sf_g",        25, False),   # Sac Flies/G
-        ("sb_g",        20, False),   # Stolen Bases/G
+        ("sb_g",        25, False),   # Stolen Bases/G
+        ("sf_g",        20, False),   # Sac Flies/G
         ("doubles_g",   15, False),   # Doubles/G
         ("contact_g",   10, False),   # (Singles + Walks)/G
     ]
@@ -495,7 +495,7 @@ def main():
             f"{row['cat_contact']:.1f}",
         ])
 
-    hdrs = ["Rank", "Team", "W-L", "SBPI", "SAC (30)", "SF (25)", "SB (20)", "2B (15)", "1B+BB (10)"]
+    hdrs = ["Rank", "Team", "W-L", "SBPI", "SAC (30)", "SB (25)", "SF (20)", "2B (15)", "1B+BB (10)"]
     lines.append(tabulate(table_rows, headers=hdrs, tablefmt="github"))
     lines.append("")
 
@@ -563,8 +563,8 @@ def main():
     lines.append("| Stat | Weight | Source |")
     lines.append("|------|--------|--------|")
     lines.append("| Sacrifice Bunts/G | 30 pts | MLB Stats API |")
-    lines.append("| Sacrifice Flies/G | 25 pts | MLB Stats API |")
-    lines.append("| Stolen Bases/G    | 20 pts | MLB Stats API |")
+    lines.append("| Stolen Bases/G    | 25 pts | MLB Stats API |")
+    lines.append("| Sacrifice Flies/G | 20 pts | MLB Stats API |")
     lines.append("| Doubles/G         | 15 pts | MLB Stats API |")
     lines.append("| (Singles + Walks)/G | 10 pts | MLB Stats API |")
     lines.append("")
@@ -881,8 +881,8 @@ def generate_social_graphics(df, week_num, today, small_sample, avg_games, fg_av
         # stat · value · badge · badge color  (order matches weight ranking)
         stats5 = [
             ("SAC",  f"{sac_g:.2f}/G",    f"{sc_sac:.1f}/30",  GOLD),
-            ("SF",   f"{sf_g:.2f}/G",     f"{sc_sf:.1f}/25",   TEAL),
-            ("SB",   sb_val,              f"{sc_sb:.1f}/20",   (80, 200, 120)),
+            ("SB",   sb_val,              f"{sc_sb:.1f}/25",   TEAL),
+            ("SF",   f"{sf_g:.2f}/G",     f"{sc_sf:.1f}/20",   (80, 200, 120)),
             ("2B/G", f"{doubles_g:.2f}",  f"{sc_doubles:.1f}/15", (220, 110, 60)),
             ("1B+BB", f"{(row.get('contact_g',0) or 0):.2f}/G", f"{sc_contact:.1f}/10", (160, 100, 220)),
         ]
@@ -918,7 +918,7 @@ def generate_social_graphics(df, week_num, today, small_sample, avg_games, fg_av
     for line in [
         "Each stat ranks all 30 teams · best = 30 pts · worst = 1 pt",
         "Score = (rank / 30) × weight · all five stats sum to 100",
-        "SAC 30  ·  Sac Flies 25  ·  Stolen Bases 20  ·  Doubles 15  ·  Singles+Walks 10",
+        "SAC 30  ·  Stolen Bases 25  ·  Sac Flies 20  ·  Doubles 15  ·  Singles+Walks 10",
     ]:
         cx(d2, W2 // 2, y, line, F["xs"], SUB)
         y += 22
