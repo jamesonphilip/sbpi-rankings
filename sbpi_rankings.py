@@ -689,46 +689,45 @@ def generate_social_graphics(df, week_num, today, small_sample, avg_games, fg_av
 
     # ══════════════════════════════════════════════════════════════
     # CARD 1a & 1b — Full 30-team rankings split into two 1080×1080
+    # Rank circle · team name · big colored score · thin bar
     # ══════════════════════════════════════════════════════════════
+    F_C1_NAME  = gf(22, bold=True)
+    F_C1_SCORE = gf(28, bold=True)
+
     def draw_half_card(teams_slice, label, out_path):
         W, H = 1080, 1080
         img  = Image.new("RGB", (W, H), BG)
         d    = ImageDraw.Draw(img)
 
         # Brand pill
-        pill_f2 = gf(16, bold=True)
-        pt2 = "SBPI"
-        ptw2 = tw(d, pt2, pill_f2)
-        pp2  = 10
-        px_p = W - PAD - ptw2 - pp2 * 2
-        py_p = 26
-        d.rounded_rectangle([px_p, py_p, px_p + ptw2 + pp2 * 2, py_p + 28], radius=5, fill=GOLD)
-        d.text((px_p + pp2, py_p + 5), pt2, font=pill_f2, fill=BG)
+        pf_ = gf(15, bold=True)
+        pt_ = "SBPI"
+        ptw_= tw(d, pt_, pf_)
+        pp_ = 10
+        d.rounded_rectangle([W - PAD - ptw_ - pp_*2, 24,
+                              W - PAD,                 24 + 26], radius=5, fill=GOLD)
+        d.text((W - PAD - ptw_ - pp_, 29), pt_, font=pf_, fill=BG)
 
         # Header
-        y_ = 28
-        cx(d, W // 2, y_, "SMALL BALL POWER INDEX", F["h2"], WHITE)
-        y_ += 42
-        cx(d, W // 2, y_, f"Week {week_num}  ·  {today.strftime('%B %d, %Y')}  ·  {label}", F["sm"], GOLD)
+        y_ = 26
+        cx(d, W // 2, y_, "SMALL BALL POWER INDEX", F["title"], WHITE)
+        y_ += 58
+        cx(d, W // 2, y_, f"Week {week_num}  ·  {today.strftime('%B %d, %Y')}", F["h3"], GOLD)
         y_ += 28
+        cx(d, W // 2, y_, label, F["sm"], SUB)
+        y_ += 26
         d.rectangle([PAD, y_, W - PAD, y_ + 2], fill=GOLD)
-        y_ += 10
+        y_ += 12
 
-        # Column headers
-        C_RK = PAD
-        C_TM = PAD + 52
-        C_SC = W - PAD - 220
-        C_BR = C_SC + 62
-        BW   = W - PAD - C_BR
+        # Layout
+        BADGE_CX_ = PAD + 24
+        NAME_X_   = PAD + 56
+        SCORE_RX_ = W - PAD
+        BAR_X_    = NAME_X_
+        BAR_END_  = SCORE_RX_ - 80
+        BAR_W_    = BAR_END_ - BAR_X_
+        ROW_      = 52
 
-        d.text((C_RK, y_), "#",    font=F["xs"], fill=SUB)
-        d.text((C_TM, y_), "TEAM", font=F["xs"], fill=SUB)
-        rx(d, C_SC + 54, y_, "SBPI", F["xs"], SUB)
-        y_ += 18
-        d.rectangle([PAD, y_, W - PAD, y_ + 1], fill=GRID)
-        y_ += 6
-
-        ROW_ = 56
         for _, row_ in teams_slice.iterrows():
             rk_   = int(row_["rank"])
             name_ = SHORT_NAMES.get(row_["team_name"], row_["team_name"])
@@ -736,23 +735,36 @@ def generate_social_graphics(df, week_num, today, small_sample, avg_games, fg_av
             rc_   = tier_color(rk_)
 
             if rk_ % 2 == 0:
-                d.rectangle([0, y_ - 3, W, y_ + ROW_ - 3], fill=BG2)
+                d.rectangle([0, y_, W, y_ + ROW_], fill=BG2)
 
-            rs_ = str(rk_)
-            d.text((C_RK + max(0, 24 - tw(d, rs_, F["rank"])), y_ + 8), rs_, font=F["rank"], fill=rc_)
-            d.text((C_TM, y_ + 8), name_, font=F["body"], fill=WHITE)
-            rx(d, C_SC + 56, y_ + 8, f"{sbpi_:.1f}", F["score"], rc_)
+            # Rank circle
+            bcy_ = y_ + ROW_ // 2
+            d.ellipse([BADGE_CX_-20, bcy_-20, BADGE_CX_+20, bcy_+20], fill=rc_)
+            rs_  = str(rk_)
+            rf_  = gf(15, bold=True)
+            d.text((BADGE_CX_ - tw(d,rs_,rf_)//2,
+                    bcy_       - th(d,rs_,rf_)//2), rs_, font=rf_, fill=BG)
 
-            bw_ = int((sbpi_ / 100) * BW)
-            by_ = y_ + 14
-            d.rounded_rectangle([C_BR, by_, C_BR + BW, by_ + 26], radius=4, fill=GRID)
+            # Team name
+            d.text((NAME_X_, y_ + 8), name_, font=F_C1_NAME, fill=WHITE)
+
+            # Score — right-aligned, colored
+            ss_  = f"{sbpi_:.1f}"
+            d.text((SCORE_RX_ - tw(d, ss_, F_C1_SCORE),
+                    y_ + (ROW_ - th(d, ss_, F_C1_SCORE))//2), ss_, font=F_C1_SCORE, fill=rc_)
+
+            # Thin bar under name
+            bw_  = int((sbpi_ / 100) * BAR_W_)
+            by_  = y_ + 36
+            d.rounded_rectangle([BAR_X_, by_, BAR_END_, by_ + 8], radius=3, fill=GRID)
             if bw_ > 0:
-                d.rounded_rectangle([C_BR, by_, C_BR + bw_, by_ + 26], radius=4, fill=rc_)
+                d.rounded_rectangle([BAR_X_, by_, BAR_X_ + bw_, by_ + 8], radius=3, fill=rc_)
 
+            d.rectangle([PAD, y_ + ROW_ - 1, W - PAD, y_ + ROW_], fill=GRID)
             y_ += ROW_
 
         # Footer
-        y_ += 10
+        y_ += 12
         d.rectangle([PAD, y_, W - PAD, y_ + 1], fill=GRID)
         y_ += 12
         if small_sample:
