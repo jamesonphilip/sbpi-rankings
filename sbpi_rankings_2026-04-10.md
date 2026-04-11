@@ -11,58 +11,58 @@
 
 |   Rank | Team             |   SBPI |   Contact & Disc |   Baserunning |   Situational |   Mfg Runs |   GB Profile |   Bonus |
 |--------|------------------|--------|------------------|---------------|---------------|------------|--------------|---------|
-|      1 | MIA Marlins      |   68.6 |             15.3 |          21.7 |          14.7 |       12   |            0 |       5 |
-|      2 | MIL Brewers      |   67.3 |             16.9 |          22.5 |          13.5 |       10.3 |            0 |       4 |
+|      1 | MIA Marlins      |   68.3 |             15   |          21.7 |          14.7 |       12   |            0 |       5 |
+|      2 | MIL Brewers      |   67.6 |             17.2 |          22.5 |          13.5 |       10.3 |            0 |       4 |
 |      3 | WSH Nationals    |   60.5 |             17.2 |          22.1 |          10.2 |        9   |            0 |       2 |
 |      4 | CHC Cubs         |   60.1 |             15   |          18.8 |          15   |        7.3 |            0 |       4 |
-|      5 | STL Cardinals    |   57.8 |             17.2 |          14.6 |          16.8 |        7.2 |            0 |       2 |
-|      6 | TB Rays          |   57.7 |             17.8 |          16.2 |          13.7 |        8   |            0 |       2 |
+|      5 | STL Cardinals    |   58.2 |             17.5 |          14.6 |          17   |        7.2 |            0 |       2 |
+|      6 | TB Rays          |   57.6 |             18.1 |          16.2 |          13.7 |        7.7 |            0 |       2 |
 |      7 | NYM Mets         |   57.3 |             16.9 |          18.3 |          11.8 |        8.2 |            0 |       2 |
 |      8 | SD Padres        |   56.3 |              9.4 |          23.3 |           8.7 |       11.8 |            0 |       3 |
-|      9 | HOU Astros       |   54.4 |             22.2 |          10.8 |          14.5 |        6.8 |            0 |       0 |
+|      9 | HOU Astros       |   54.1 |             22.2 |          10.8 |          14.5 |        6.5 |            0 |       0 |
 |     10 | LAD Dodgers      |   53.6 |             18.9 |          15.4 |          14.7 |        3.7 |            0 |       1 |
 |     11 | ARI Diamondbacks |   52.9 |              8.3 |          11.2 |          15.3 |       15   |            0 |       3 |
 |     12 | SF Giants        |   51.7 |             10.8 |          10   |          13.7 |       14.2 |            0 |       3 |
-|     13 | Athletics        |   48.1 |              8.1 |          17.5 |          10.2 |       10.3 |            0 |       2 |
+|     13 | Athletics        |   49.1 |              8.1 |          17.5 |          10.2 |       11.3 |            0 |       2 |
 |     14 | NYY Yankees      |   47.9 |             10   |          20.4 |           5.5 |       10   |            0 |       2 |
-|     15 | COL Rockies      |   47.4 |              8.9 |          12.5 |          14.8 |        8.2 |            0 |       3 |
-|     16 | PIT Pirates      |   46.9 |             17.2 |           6.7 |          15.2 |        5.8 |            0 |       2 |
-|     17 | TOR Blue Jays    |   46.9 |             17.8 |          15.4 |           8.5 |        4.2 |            0 |       1 |
-|     18 | KC Royals        |   44.9 |             13.1 |          14.2 |          10.3 |        5.3 |            0 |       2 |
-|     19 | MIN Twins        |   44.7 |             13.3 |          10   |          12   |        8.3 |            0 |       1 |
+|     15 | TOR Blue Jays    |   47.6 |             18.3 |          15.4 |           8.7 |        4.2 |            0 |       1 |
+|     16 | COL Rockies      |   47.4 |              8.9 |          12.5 |          14.8 |        8.2 |            0 |       3 |
+|     17 | PIT Pirates      |   46.7 |             17.2 |           6.7 |          15   |        5.8 |            0 |       2 |
+|     18 | KC Royals        |   44.7 |             13.1 |          14.2 |          10.2 |        5.3 |            0 |       2 |
+|     19 | MIN Twins        |   44.3 |             13.3 |          10   |          12   |        8   |            0 |       1 |
 |     20 | CWS White Sox    |   41.8 |              6.7 |          15.8 |           8.2 |        8.2 |            0 |       3 |
 |     21 | BAL Orioles      |   40.9 |             12.8 |           1.2 |          15.3 |        9.5 |            0 |       2 |
 |     22 | LAA Angels       |   39.1 |              8.6 |          13.3 |          11.5 |        3.7 |            0 |       2 |
-|     23 | DET Tigers       |   38.7 |             12.8 |           4.6 |           9.3 |       11   |            0 |       1 |
-|     24 | ATL Braves       |   37.6 |             18.1 |           2.9 |          11   |        5.7 |            0 |       0 |
+|     23 | DET Tigers       |   38.4 |             12.5 |           4.6 |           9.3 |       11   |            0 |       1 |
+|     24 | ATL Braves       |   37.3 |             18.1 |           2.9 |          11   |        5.3 |            0 |       0 |
 |     25 | BOS Red Sox      |   36.8 |              8.3 |           7.1 |           9.5 |       10.8 |            0 |       1 |
 |     26 | TEX Rangers      |   35.3 |              8.6 |          10.8 |           8   |        6.8 |            0 |       1 |
-|     27 | CLE Guardians    |   31.7 |             10   |           7.9 |           7.5 |        6.3 |            0 |       0 |
+|     27 | CLE Guardians    |   32   |              9.7 |           7.9 |           7.7 |        6.7 |            0 |       0 |
 |     28 | CIN Reds         |   31.3 |             11.9 |          14.2 |           3.2 |        1   |            0 |       1 |
-|     29 | PHI Phillies     |   29.8 |              9.2 |          12.1 |           4.8 |        2.7 |            0 |       1 |
-|     30 | SEA Mariners     |   19.6 |              7.2 |           6.2 |           2.2 |        4   |            0 |       0 |
+|     29 | PHI Phillies     |   29.6 |              9.2 |          12.1 |           4.7 |        2.7 |            0 |       1 |
+|     30 | SEA Mariners     |   19.1 |              6.7 |           6.2 |           2.2 |        4   |            0 |       0 |
 
 ## 🏆 Top 5 — What's Making Them Work
 
-**#1 MIA Marlins** (SBPI: 68.6) — 5.43 1B/G, 1.29 SB/G (86% SB%), 0.14 SAC/G + 0.29 SF/G, RISP .257. 85% of runs manufactured without HR. BB% 8.8, K% 19.9.
+**#1 MIA Marlins** (SBPI: 68.3) — 5.43 1B/G, 1.29 SB/G (86% SB%), 0.14 SAC/G + 0.29 SF/G, RISP .257. 85% of runs manufactured without HR. BB% 8.8, K% 19.9.
 
-**#2 MIL Brewers** (SBPI: 67.3) — 5.15 1B/G, 1.85 SB/G (86% SB%), 0.46 SAC/G + 0.00 SF/G, RISP .247. 85% of runs manufactured without HR. BB% 13.6, K% 23.0.
+**#2 MIL Brewers** (SBPI: 67.6) — 5.23 1B/G, 1.85 SB/G (86% SB%), 0.46 SAC/G + 0.00 SF/G, RISP .248. 85% of runs manufactured without HR. BB% 13.6, K% 23.1.
 
 **#3 WSH Nationals** (SBPI: 60.5) — 6.23 1B/G, 1.15 SB/G (88% SB%), 0.08 SAC/G + 0.15 SF/G, RISP .266. 78% of runs manufactured without HR. BB% 9.0, K% 20.6.
 
 **#4 CHC Cubs** (SBPI: 60.1) — 4.77 1B/G, 0.92 SB/G (86% SB%), 0.15 SAC/G + 0.38 SF/G, RISP .220. 77% of runs manufactured without HR. BB% 11.9, K% 22.1.
 
-**#5 STL Cardinals** (SBPI: 57.8) — 5.00 1B/G, 0.69 SB/G (82% SB%), 0.38 SAC/G + 0.38 SF/G, RISP .229. 78% of runs manufactured without HR. BB% 11.4, K% 21.3.
+**#5 STL Cardinals** (SBPI: 58.2) — 5.08 1B/G, 0.69 SB/G (82% SB%), 0.38 SAC/G + 0.38 SF/G, RISP .230. 78% of runs manufactured without HR. BB% 11.3, K% 21.2.
 
 ## ⚠️ Bottom 5 — Living and Dying by the Long Ball
 
-**#30 SEA Mariners** (SBPI: 19.6) — 4.00 1B/G, 0.54 SB/G (64% SB%), BB% 10.2, K% 27.6. Only 72% of runs come without HR support. Baserunning score 6.2/25.
+**#30 SEA Mariners** (SBPI: 19.1) — 4.00 1B/G, 0.54 SB/G (64% SB%), BB% 10.2, K% 27.6. Only 72% of runs come without HR support. Baserunning score 6.2/25.
 
-**#29 PHI Phillies** (SBPI: 29.8) — 4.69 1B/G, 0.62 SB/G (80% SB%), BB% 9.3, K% 23.4. Only 74% of runs come without HR support. Baserunning score 12.1/25.
+**#29 PHI Phillies** (SBPI: 29.6) — 4.69 1B/G, 0.62 SB/G (80% SB%), BB% 9.3, K% 23.4. Only 74% of runs come without HR support. Baserunning score 12.1/25.
 
 **#28 CIN Reds** (SBPI: 31.3) — 4.79 1B/G, 0.86 SB/G (80% SB%), BB% 10.3, K% 24.1. Only 68% of runs come without HR support. Baserunning score 14.2/25.
 
-**#27 CLE Guardians** (SBPI: 31.7) — 4.00 1B/G, 0.50 SB/G (78% SB%), BB% 9.6, K% 22.2. Only 73% of runs come without HR support. Baserunning score 7.9/25.
+**#27 CLE Guardians** (SBPI: 32.0) — 4.07 1B/G, 0.50 SB/G (78% SB%), BB% 9.6, K% 22.2. Only 73% of runs come without HR support. Baserunning score 7.9/25.
 
 **#26 TEX Rangers** (SBPI: 35.3) — 5.25 1B/G, 0.42 SB/G (83% SB%), BB% 7.3, K% 24.4. Only 75% of runs come without HR support. Baserunning score 10.8/25.
 

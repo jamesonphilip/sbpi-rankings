@@ -612,7 +612,10 @@ def generate_social_graphics(df, week_num, today, small_sample, avg_games, fg_av
     BLUE   = (74,  143, 204)
     SLATE  = (80,  98,  118)
 
-    def tier_color(rank):
+    def tier_color(rank, leader_color=None):
+        # If a leader color is set, use it for all ranks (unified scheme)
+        if leader_color:
+            return leader_color
         if rank <= 5:  return GOLD
         if rank <= 15: return TEAL
         if rank <= 25: return BLUE
@@ -694,7 +697,7 @@ def generate_social_graphics(df, week_num, today, small_sample, avg_games, fg_av
     F_C1_NAME  = gf(22, bold=True)
     F_C1_SCORE = gf(28, bold=True)
 
-    def draw_half_card(teams_slice, label, out_path):
+    def draw_half_card(teams_slice, label, out_path, accent=GOLD):
         W, H = 1080, 1080
         img  = Image.new("RGB", (W, H), BG)
         d    = ImageDraw.Draw(img)
@@ -719,12 +722,15 @@ def generate_social_graphics(df, week_num, today, small_sample, avg_games, fg_av
         d.rectangle([PAD, y_, W - PAD, y_ + 2], fill=GOLD)
         y_ += 12
 
-        # Layout
+        # Layout — score sits right of bar with no gap
         BADGE_CX_ = PAD + 24
         NAME_X_   = PAD + 56
         SCORE_RX_ = W - PAD
+        # Score width reserved
+        SCORE_F_  = F_C1_SCORE
+        SCORE_W_  = tw(d, "88.8", SCORE_F_)   # max expected width
         BAR_X_    = NAME_X_
-        BAR_END_  = SCORE_RX_ - 80
+        BAR_END_  = SCORE_RX_ - SCORE_W_ - 14  # bar runs right up to score
         BAR_W_    = BAR_END_ - BAR_X_
         ROW_      = 52
 
@@ -732,7 +738,7 @@ def generate_social_graphics(df, week_num, today, small_sample, avg_games, fg_av
             rk_   = int(row_["rank"])
             name_ = SHORT_NAMES.get(row_["team_name"], row_["team_name"])
             sbpi_ = row_["sbpi"]
-            rc_   = tier_color(rk_)
+            rc_   = accent  # unified color — matches #1 team
 
             if rk_ % 2 == 0:
                 d.rectangle([0, y_, W, y_ + ROW_], fill=BG2)
@@ -746,19 +752,20 @@ def generate_social_graphics(df, week_num, today, small_sample, avg_games, fg_av
                     bcy_       - th(d,rs_,rf_)//2), rs_, font=rf_, fill=BG)
 
             # Team name
-            d.text((NAME_X_, y_ + 8), name_, font=F_C1_NAME, fill=WHITE)
+            d.text((NAME_X_, y_ + 7), name_, font=F_C1_NAME, fill=WHITE)
 
-            # Score — right-aligned, colored
+            # Score — right-aligned, vertically centered
             ss_  = f"{sbpi_:.1f}"
-            d.text((SCORE_RX_ - tw(d, ss_, F_C1_SCORE),
-                    y_ + (ROW_ - th(d, ss_, F_C1_SCORE))//2), ss_, font=F_C1_SCORE, fill=rc_)
+            sw_  = tw(d, ss_, SCORE_F_)
+            d.text((SCORE_RX_ - sw_,
+                    y_ + (ROW_ - th(d, ss_, SCORE_F_))//2), ss_, font=SCORE_F_, fill=rc_)
 
-            # Thin bar under name
+            # Bar — fills space between name col and score, tight
             bw_  = int((sbpi_ / 100) * BAR_W_)
-            by_  = y_ + 36
-            d.rounded_rectangle([BAR_X_, by_, BAR_END_, by_ + 8], radius=3, fill=GRID)
+            by_  = y_ + 34
+            d.rounded_rectangle([BAR_X_, by_, BAR_END_, by_ + 10], radius=3, fill=GRID)
             if bw_ > 0:
-                d.rounded_rectangle([BAR_X_, by_, BAR_X_ + bw_, by_ + 8], radius=3, fill=rc_)
+                d.rounded_rectangle([BAR_X_, by_, BAR_X_ + bw_, by_ + 10], radius=3, fill=rc_)
 
             d.rectangle([PAD, y_ + ROW_ - 1, W - PAD, y_ + ROW_], fill=GRID)
             y_ += ROW_
@@ -774,13 +781,16 @@ def generate_social_graphics(df, week_num, today, small_sample, avg_games, fg_av
 
         img.save(out_path)
 
+    # Use #1 team's tier color as the unified accent for all rankings cards
+    leader_color = tier_color(1)
+
     top15 = df[df["rank"] <= 15]
     bot15 = df[df["rank"] > 15]
 
     p1a = f"{OUT_DIR}/sbpi_1to15_{today}.png"
     p1b = f"{OUT_DIR}/sbpi_16to30_{today}.png"
-    draw_half_card(top15,  "Teams 1–15",  p1a)
-    draw_half_card(bot15,  "Teams 16–30", p1b)
+    draw_half_card(top15,  "Teams 1–15",  p1a, accent=leader_color)
+    draw_half_card(bot15,  "Teams 16–30", p1b, accent=leader_color)
     print(f"  ✓ Rankings 1–15:       {p1a}")
     print(f"  ✓ Rankings 16–30:      {p1b}")
 
@@ -845,32 +855,46 @@ def generate_social_graphics(df, week_num, today, small_sample, avg_games, fg_av
         d2.text((SCORE_RX2 - tw(d2, ss, F_SCORE), y + (ROW2 - th(d2, ss, F_SCORE))//2 - 4),
                 ss, font=F_SCORE, fill=rc)
 
-        # 4 key stats in a single horizontal row under the name
+        # 4 key stats with category score badge after each
         sb_pct    = row.get("sb_pct")
         risp      = row.get("risp_avg")
         singles_g = row.get("singles_g", 0) or 0
         doubles_g = (row.get("doubles", 0) or 0) / max(row.get("games", 1), 1)
         sb_g      = row.get("sb_g", 0) or 0
-        k_pct     = row.get("k_pct", 0) or 0
 
         sb_val   = f"{sb_g:.2f}"
         if pd.notna(sb_pct): sb_val += f" ({sb_pct:.0f}%)"
         risp_val = f".{int(round(risp*1000)):03d}" if pd.notna(risp) and risp > 0 else "—"
 
+        # cat1=contact, cat2=baserunning, cat3=situational
+        c1_score = row.get("cat1", 0) or 0
+        c2_score = row.get("cat2", 0) or 0
+        c3_score = row.get("cat3", 0) or 0
+
+        # stat label, stat value, category score/max, category color
         stats4 = [
-            ("1B/G", f"{singles_g:.2f}"),
-            ("2B/G", f"{doubles_g:.2f}"),
-            ("SB",   sb_val),
-            ("RISP", risp_val),
+            ("1B/G", f"{singles_g:.2f}", f"{c1_score:.1f}/25", GOLD),
+            ("2B/G", f"{doubles_g:.2f}", None,                  None),
+            ("SB",   sb_val,             f"{c2_score:.1f}/25", TEAL),
+            ("RISP", risp_val,           f"{c3_score:.1f}/20", (80, 200, 120)),
         ]
 
-        stat_y    = name_y + 34
-        stat_x    = NAME_X2
-        stat_gap  = 52
-        for lbl4, val4 in stats4:
+        F_BADGE = gf(12, bold=True)
+        stat_y  = name_y + 34
+        stat_x  = NAME_X2
+        for lbl4, val4, badge, badge_clr in stats4:
             d2.text((stat_x, stat_y),      lbl4, font=F_SLBL, fill=SUB)
             d2.text((stat_x, stat_y + 17), val4, font=F_SVAL, fill=WHITE)
-            stat_x += tw(d2, val4, F_SVAL) + stat_gap
+            adv = tw(d2, val4, F_SVAL)
+            # score badge inline after value
+            if badge and badge_clr:
+                bx = stat_x + adv + 6
+                bw_b = tw(d2, badge, F_BADGE) + 8
+                d2.rounded_rectangle([bx, stat_y + 19, bx + bw_b, stat_y + 33],
+                                     radius=3, fill=badge_clr)
+                d2.text((bx + 4, stat_y + 20), badge, font=F_BADGE, fill=BG)
+                adv += bw_b + 14
+            stat_x += adv + 32
 
         # Row divider
         d2.rectangle([PAD, y + ROW2 - 1, W2 - PAD, y + ROW2], fill=GRID)
