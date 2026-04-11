@@ -406,67 +406,45 @@ def main():
 
     df = mlb.reset_index(drop=True)
 
-    # ── 3. Scoring ────────────────────────────────────────────────
+    # ── 3. Scoring — flat 5-stat model ───────────────────────────
+    #
+    # Weights (heaviest → lightest), summing to 100:
+    #   1. Sac Bunts/G    — 30 pts
+    #   2. Sac Flies/G    — 25 pts
+    #   3. Stolen Bases/G — 20 pts
+    #   4. Doubles/G      — 15 pts
+    #   5. Singles+Walks/G— 10 pts
+    #
+    # Each stat: rank all 30 teams 1–30 (best=30, worst=1),
+    # then scale: score = (rank / 30) * weight
 
-    # Category 1: Contact & Plate Discipline (25 pts)
-    # 1B/G, BB%, K% (inv), P/PA, [Contact%]
-    c1_cols = ["singles_g", "bb_pct", "k_pct"]
-    c1_inv  = [False, False, True]
-    if "Pace" in df.columns:
-        c1_cols.append("Pace"); c1_inv.append(False)
-    if "Contact%" in df.columns:
-        c1_cols.append("Contact%"); c1_inv.append(False)
-    df["cat1"] = category_score(df, c1_cols, c1_inv, CATEGORY_CEILINGS["cat1"])
+    SBPI_STATS = [
+        ("sac_g",       30, False),   # Sac Bunts/G
+        ("sf_g",        25, False),   # Sac Flies/G
+        ("sb_g",        20, False),   # Stolen Bases/G
+        ("doubles_g",   15, False),   # Doubles/G
+        ("contact_g",   10, False),   # (Singles + Walks)/G
+    ]
 
-    # Category 2: Baserunning & Stolen Bases (25 pts)
-    # SB/G, SB%, XBT%, OOB (inv)
-    c2_cols = ["sb_g", "sb_pct"]
-    c2_inv  = [False, False]
-    if "XBT%" in df.columns:
-        c2_cols.append("XBT%"); c2_inv.append(False)
-    if "OOB" in df.columns:
-        c2_cols.append("OOB"); c2_inv.append(True)
-    df["cat2"] = category_score(df, c2_cols, c2_inv, CATEGORY_CEILINGS["cat2"])
+    # Derived: doubles/G and contact (1B+BB)/G
+    df["doubles_g"]  = df["doubles"] / df["games"].replace(0, np.nan)
+    df["contact_g"]  = (df["singles"] + df["bb"]) / df["games"].replace(0, np.nan)
 
-    # Category 3: Situational Execution (20 pts)
-    # SAC/G, SF/G, SAC+SF/G (composite), RISP_AVG, [Contact%]
-    c3_cols = ["sac_g", "sf_g", "sac_sf_g", "risp_avg"]
-    c3_inv  = [False, False, False, False]
-    if "Contact%" in df.columns:
-        c3_cols.append("Contact%"); c3_inv.append(False)
-    df["cat3"] = category_score(df, c3_cols, c3_inv, CATEGORY_CEILINGS["cat3"])
+    df["sbpi"] = 0.0
+    for col, weight, inverse in SBPI_STATS:
+        if col not in df.columns or df[col].notna().sum() < 5:
+            continue
+        ranked = df[col].rank(ascending=not inverse, method="min", na_option="bottom")
+        df[f"score_{col}"] = ((ranked / 30) * weight).round(2)
+        df["sbpi"] += df[f"score_{col}"]
 
-    # Category 4: Manufacturing Runs (15 pts)
-    # R/HR, NonHR Run%, LOB/G (inv)
-    df["cat4"] = category_score(
-        df,
-        ["r_per_hr", "non_hr_run_pct", "lob_g"],
-        [False, False, True],
-        CATEGORY_CEILINGS["cat4"],
-    )
+    # Keep individual scores accessible for graphics
+    df["cat_sac"]     = df.get("score_sac_g",     pd.Series(0.0, index=df.index))
+    df["cat_sf"]      = df.get("score_sf_g",      pd.Series(0.0, index=df.index))
+    df["cat_sb"]      = df.get("score_sb_g",      pd.Series(0.0, index=df.index))
+    df["cat_doubles"] = df.get("score_doubles_g", pd.Series(0.0, index=df.index))
+    df["cat_contact"] = df.get("score_contact_g", pd.Series(0.0, index=df.index))
 
-    # Category 5: Ground Ball & Contact Profile (10 pts)
-    c5_cols = []
-    c5_inv  = []
-    for col, inv in [("GB%", False), ("IFH%", False), ("Contact%", False)]:
-        if col in df.columns and df[col].notna().sum() >= 20:
-            c5_cols.append(col); c5_inv.append(inv)
-    df["cat5"] = category_score(df, c5_cols, c5_inv, CATEGORY_CEILINGS["cat5"]) if c5_cols else 0.0
-
-    # Category 6: Small Ball Identity Bonus (5 pts — stat-based proxies)
-    sb_rank  = df["sb_g"].rank(ascending=False, method="min")
-    sac_rank = df["sac_sf_g"].rank(ascending=False, method="min")
-    hr_rank  = df["hr"].rank(ascending=True, method="min")  # fewer HR = more power-light
-
-    bonus = pd.Series(0, index=df.index)
-    bonus += (sb_rank  <= 10).astype(int)
-    bonus += (sac_rank <= 10).astype(int)
-    bonus += ((sb_rank <= 10) & (sac_rank <= 10)).astype(int)  # combo
-    bonus += (df["sb_pct"].fillna(0) > 78).astype(int)        # elite SB efficiency
-    bonus += (hr_rank  <= 10).astype(int)                      # power-light identity
-    df["cat6"] = bonus.clip(0, 5)
-
-    df["sbpi"] = df["cat1"] + df["cat2"] + df["cat3"] + df["cat4"] + df["cat5"] + df["cat6"]
     df = df.sort_values("sbpi", ascending=False).reset_index(drop=True)
     df["rank"] = df.index + 1
 
@@ -508,17 +486,16 @@ def main():
         table_rows.append([
             int(row["rank"]),
             short,
+            row.get("record", "—"),
             f"{row['sbpi']:.1f}",
-            f"{row['cat1']:.1f}",
-            f"{row['cat2']:.1f}",
-            f"{row['cat3']:.1f}",
-            f"{row['cat4']:.1f}",
-            f"{row['cat5']:.1f}",
-            int(row["cat6"]),
+            f"{row['cat_sac']:.1f}",
+            f"{row['cat_sf']:.1f}",
+            f"{row['cat_sb']:.1f}",
+            f"{row['cat_doubles']:.1f}",
+            f"{row['cat_contact']:.1f}",
         ])
 
-    hdrs = ["Rank", "Team", "SBPI", "Contact & Disc", "Baserunning",
-            "Situational", "Mfg Runs", "GB Profile", "Bonus"]
+    hdrs = ["Rank", "Team", "W-L", "SBPI", "SAC (30)", "SF (25)", "SB (20)", "2B (15)", "1B+BB (10)"]
     lines.append(tabulate(table_rows, headers=hdrs, tablefmt="github"))
     lines.append("")
 
@@ -536,30 +513,27 @@ def main():
     for _, row in df.head(5).iterrows():
         short = SHORT_NAMES.get(row["team_name"], row["team_name"])
         sb_pct_str = f"{row['sb_pct']:.0f}%" if pd.notna(row["sb_pct"]) else "N/A"
-        risp_str   = fmt_avg(row["risp_avg"])
-        nhr_str    = f"{row['non_hr_run_pct']:.0f}%" if pd.notna(row["non_hr_run_pct"]) else "N/A"
         lines.append(
-            f"**#{int(row['rank'])} {short}** (SBPI: {row['sbpi']:.1f}) — "
-            f"{row['singles_g']:.2f} 1B/G, {row['sb_g']:.2f} SB/G ({sb_pct_str} SB%), "
-            f"{row['sac_g']:.2f} SAC/G + {row['sf_g']:.2f} SF/G, RISP {risp_str}. "
-            f"{nhr_str} of runs manufactured without HR. "
-            f"BB% {row['bb_pct']:.1f}, K% {row['k_pct']:.1f}."
+            f"**#{int(row['rank'])} {short}** ({row.get('record','—')}) SBPI: {row['sbpi']:.1f} — "
+            f"SAC {row['sac_g']:.2f}/G ({row['cat_sac']:.1f} pts) · "
+            f"SF {row['sf_g']:.2f}/G ({row['cat_sf']:.1f} pts) · "
+            f"SB {row['sb_g']:.2f}/G {sb_pct_str} ({row['cat_sb']:.1f} pts) · "
+            f"2B {row['doubles_g']:.2f}/G ({row['cat_doubles']:.1f} pts) · "
+            f"1B+BB {row['contact_g']:.2f}/G ({row['cat_contact']:.1f} pts)"
         )
         lines.append("")
 
     # Bottom 5
-    lines.append("## ⚠️ Bottom 5 — Living and Dying by the Long Ball")
+    lines.append("## ⚠️ Bottom 5 — Where Small Ball Goes to Die")
     lines.append("")
     for _, row in df.tail(5).sort_values("sbpi").iterrows():
         short = SHORT_NAMES.get(row["team_name"], row["team_name"])
         sb_pct_str = f"{row['sb_pct']:.0f}%" if pd.notna(row["sb_pct"]) else "N/A"
-        nhr_str    = f"{row['non_hr_run_pct']:.0f}%" if pd.notna(row["non_hr_run_pct"]) else "N/A"
         lines.append(
-            f"**#{int(row['rank'])} {short}** (SBPI: {row['sbpi']:.1f}) — "
-            f"{row['singles_g']:.2f} 1B/G, {row['sb_g']:.2f} SB/G ({sb_pct_str} SB%), "
-            f"BB% {row['bb_pct']:.1f}, K% {row['k_pct']:.1f}. "
-            f"Only {nhr_str} of runs come without HR support. "
-            f"Baserunning score {row['cat2']:.1f}/25."
+            f"**#{int(row['rank'])} {short}** ({row.get('record','—')}) SBPI: {row['sbpi']:.1f} — "
+            f"SAC {row['sac_g']:.2f}/G · SF {row['sf_g']:.2f}/G · "
+            f"SB {row['sb_g']:.2f}/G {sb_pct_str} · "
+            f"2B {row['doubles_g']:.2f}/G · 1B+BB {row['contact_g']:.2f}/G"
         )
         lines.append("")
 
@@ -586,18 +560,15 @@ def main():
     lines.append("")
     lines.append("### Stats Used")
     lines.append("")
-    lines.append("| Category | Stats | Source |")
-    lines.append("|----------|-------|--------|")
-    c1_used = ", ".join(c1_cols)
-    c2_used = ", ".join(c2_cols)
-    c3_used = ", ".join(c3_cols)
-    c5_used = ", ".join(c5_cols) if c5_cols else "skipped (no data)"
-    lines.append(f"| Contact & Disc (25 pts) | {c1_used} | MLB API + {'FG' if fg_available else 'API'} |")
-    lines.append(f"| Baserunning (25 pts) | {c2_used} | MLB API + {'FG' if fg_available else 'API'} |")
-    lines.append(f"| Situational (20 pts) | {c3_used} | MLB API |")
-    lines.append(f"| Mfg Runs (15 pts) | r_per_hr, non_hr_run_pct, lob_g | MLB API |")
-    lines.append(f"| GB Profile (10 pts) | {c5_used} | {'FG' if c5_cols else 'N/A'} |")
-    lines.append(f"| Bonus (5 pts) | Top-10 SB/G, SAC+SF/G, combo, SB%>78%, HR-light | MLB API |")
+    lines.append("| Stat | Weight | Source |")
+    lines.append("|------|--------|--------|")
+    lines.append("| Sacrifice Bunts/G | 30 pts | MLB Stats API |")
+    lines.append("| Sacrifice Flies/G | 25 pts | MLB Stats API |")
+    lines.append("| Stolen Bases/G    | 20 pts | MLB Stats API |")
+    lines.append("| Doubles/G         | 15 pts | MLB Stats API |")
+    lines.append("| (Singles + Walks)/G | 10 pts | MLB Stats API |")
+    lines.append("")
+    lines.append("*Scoring: each stat ranks all 30 teams (best=30, worst=1). Score = (rank/30) × weight. All five sum to SBPI out of 100.*")
 
     output = "\n".join(lines)
 
@@ -898,23 +869,24 @@ def generate_social_graphics(df, week_num, today, small_sample, avg_games, fg_av
         if pd.notna(sb_pct): sb_val += f" ({sb_pct:.0f}%)"
         risp_val = f".{int(round(risp*1000)):03d}" if pd.notna(risp) and risp > 0 else "—"
 
-        # Category scores
-        c1_score = row.get("cat1", 0) or 0  # Contact & Disc  /25
-        c2_score = row.get("cat2", 0) or 0  # Baserunning     /25
-        c3_score = row.get("cat3", 0) or 0  # Situational     /20
-        c4_score = row.get("cat4", 0) or 0  # Mfg Runs        /15
+        # Per-stat scores from new flat model
+        sc_sac     = row.get("cat_sac",     0) or 0
+        sc_sf      = row.get("cat_sf",      0) or 0
+        sc_sb      = row.get("cat_sb",      0) or 0
+        sc_doubles = row.get("cat_doubles", 0) or 0
+        sc_contact = row.get("cat_contact", 0) or 0
 
         sac_g = row.get("sac_g", 0) or 0
         sf_g  = row.get("sf_g",  0) or 0
         sac_val = f"{sac_g:.2f}B + {sf_g:.2f}SF"
 
-        # stat label, stat value, badge text, badge color
+        # stat · value · badge · badge color  (order matches weight ranking)
         stats5 = [
-            ("1B/G", f"{singles_g:.2f}", f"{c1_score:.1f}/25", GOLD),
-            ("2B/G", f"{doubles_g:.2f}", f"{c4_score:.1f}/15", (220, 110, 60)),
-            ("SB",   sb_val,             f"{c2_score:.1f}/25", TEAL),
-            ("RISP", risp_val,           f"{c3_score:.1f}/20", (80, 200, 120)),
-            ("SAC",  sac_val,            f"{c3_score:.1f}/20", (80, 200, 120)),
+            ("SAC",  sac_val,             f"{sc_sac:.1f}/30",  GOLD),
+            ("SF",   f"{sf_g:.2f}/G",     f"{sc_sf:.1f}/25",   TEAL),
+            ("SB",   sb_val,              f"{sc_sb:.1f}/20",   (80, 200, 120)),
+            ("2B/G", f"{doubles_g:.2f}",  f"{sc_doubles:.1f}/15", (220, 110, 60)),
+            ("1B+BB", f"{(row.get('contact_g',0) or 0):.2f}/G", f"{sc_contact:.1f}/10", (160, 100, 220)),
         ]
 
         F_BADGE = gf(12, bold=True)
@@ -947,8 +919,8 @@ def generate_social_graphics(df, week_num, today, small_sample, avg_games, fg_av
     y += 16
     for line in [
         "Each stat ranks all 30 teams · best = 30 pts · worst = 1 pt",
-        "Scores averaged per category, normalized to ceiling, summed to 100",
-        "Contact 25  ·  Baserunning 25  ·  Situational 20  ·  Mfg Runs 15  ·  GB 10  ·  Bonus 5",
+        "Score = (rank / 30) × weight · all five stats sum to 100",
+        "SAC 30  ·  Sac Flies 25  ·  Stolen Bases 20  ·  Doubles 15  ·  Singles+Walks 10",
     ]:
         cx(d2, W2 // 2, y, line, F["xs"], SUB)
         y += 22
