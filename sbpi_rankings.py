@@ -828,7 +828,7 @@ def generate_social_graphics(df, week_num, today, small_sample, avg_games, fg_av
     BADGE_CX2 = PAD + 28
     NAME_X2   = PAD + 66
     SCORE_RX2 = W2 - PAD
-    ROW2      = 110
+    ROW2      = 130
 
     for _, row in df.head(10).iterrows():
         rk   = int(row["rank"])
@@ -866,35 +866,44 @@ def generate_social_graphics(df, week_num, today, small_sample, avg_games, fg_av
         if pd.notna(sb_pct): sb_val += f" ({sb_pct:.0f}%)"
         risp_val = f".{int(round(risp*1000)):03d}" if pd.notna(risp) and risp > 0 else "—"
 
-        # cat1=contact, cat2=baserunning, cat3=situational
-        c1_score = row.get("cat1", 0) or 0
-        c2_score = row.get("cat2", 0) or 0
-        c3_score = row.get("cat3", 0) or 0
+        # Category scores
+        c1_score = row.get("cat1", 0) or 0  # Contact & Disc  /25
+        c2_score = row.get("cat2", 0) or 0  # Baserunning     /25
+        c3_score = row.get("cat3", 0) or 0  # Situational     /20
+        c4_score = row.get("cat4", 0) or 0  # Mfg Runs        /15
 
-        # stat label, stat value, category score/max, category color
-        stats4 = [
+        sac_g = row.get("sac_g", 0) or 0
+        sf_g  = row.get("sf_g",  0) or 0
+        sac_val = f"{sac_g:.2f}B + {sf_g:.2f}SF"
+
+        # stat label, stat value, badge text, badge color
+        stats5 = [
             ("1B/G", f"{singles_g:.2f}", f"{c1_score:.1f}/25", GOLD),
-            ("2B/G", f"{doubles_g:.2f}", None,                  None),
+            ("2B/G", f"{doubles_g:.2f}", f"{c4_score:.1f}/15", (220, 110, 60)),
             ("SB",   sb_val,             f"{c2_score:.1f}/25", TEAL),
             ("RISP", risp_val,           f"{c3_score:.1f}/20", (80, 200, 120)),
+            ("SAC",  sac_val,            f"{c3_score:.1f}/20", (80, 200, 120)),
         ]
 
         F_BADGE = gf(12, bold=True)
         stat_y  = name_y + 34
         stat_x  = NAME_X2
-        for lbl4, val4, badge, badge_clr in stats4:
+        for lbl4, val4, badge, badge_clr in stats5:
             d2.text((stat_x, stat_y),      lbl4, font=F_SLBL, fill=SUB)
             d2.text((stat_x, stat_y + 17), val4, font=F_SVAL, fill=WHITE)
             adv = tw(d2, val4, F_SVAL)
-            # score badge inline after value
             if badge and badge_clr:
-                bx = stat_x + adv + 6
+                bx   = stat_x + adv + 6
                 bw_b = tw(d2, badge, F_BADGE) + 8
                 d2.rounded_rectangle([bx, stat_y + 19, bx + bw_b, stat_y + 33],
                                      radius=3, fill=badge_clr)
                 d2.text((bx + 4, stat_y + 20), badge, font=F_BADGE, fill=BG)
                 adv += bw_b + 14
-            stat_x += adv + 32
+            stat_x += adv + 28
+            # wrap to second line if needed
+            if stat_x > W2 - PAD - 120:
+                stat_x  = NAME_X2
+                stat_y += 38
 
         # Row divider
         d2.rectangle([PAD, y + ROW2 - 1, W2 - PAD, y + ROW2], fill=GRID)
