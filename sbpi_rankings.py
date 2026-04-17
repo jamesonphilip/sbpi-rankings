@@ -35,7 +35,59 @@ MLB_API  = "https://statsapi.mlb.com/api/v1"
 TIMEOUT  = 15
 OUT_DIR  = os.path.dirname(os.path.abspath(__file__))
 
-CATEGORY_CEILINGS = {"cat1": 25, "cat2": 25, "cat3": 20, "cat4": 15, "cat5": 10, "cat6": 5}
+CATEGORIES = [
+    {
+        "key":     "baserunning",
+        "name":    "Stolen Bases & Baserunning",
+        "ceiling": 30,
+        "stats":   [("sb_g", False), ("sb_pct", False), ("XBT%", False), ("OOB", True)],
+    },
+    {
+        "key":     "situational",
+        "name":    "Situational Execution",
+        "ceiling": 25,
+        "stats":   [("sac_g", False), ("sf_g", False), ("risp_avg", False)],
+    },
+    {
+        "key":     "discipline",
+        "name":    "Plate Discipline",
+        "ceiling": 20,
+        "stats":   [("bb_pct", False), ("k_pct", True), ("Pace", False)],
+    },
+    {
+        "key":     "manufacturing",
+        "name":    "Manufacturing Runs",
+        "ceiling": 15,
+        "stats":   [("r_per_hr", False), ("non_hr_run_pct", False), ("lob_g", True)],
+    },
+    {
+        "key":     "contact",
+        "name":    "Contact & Profile",
+        "ceiling": 10,
+        "stats":   [("singles_g", False), ("GB%", False), ("IFH%", False), ("Contact%", False)],
+    },
+]
+
+# Display metadata for every individual stat: label and format function
+STAT_META = {
+    "sb_g":           ("SB/G",    lambda v: f"{v:.2f}/G"),
+    "sb_pct":         ("SB%",     lambda v: f"{v:.0f}%"),
+    "XBT%":           ("XBT%",    lambda v: f"{v:.1f}%"),
+    "OOB":            ("OOB",     lambda v: f"{v:.1f}"),
+    "sac_g":          ("SAC/G",   lambda v: f"{v:.2f}/G"),
+    "sf_g":           ("SF/G",    lambda v: f"{v:.2f}/G"),
+    "risp_avg":       ("RISP",    lambda v: f".{int(round(v*1000)):03d}"),
+    "bb_pct":         ("BB%",     lambda v: f"{v:.1f}%"),
+    "k_pct":          ("K%",      lambda v: f"{v:.1f}%"),
+    "Pace":           ("P/PA",    lambda v: f"{v:.1f}"),
+    "r_per_hr":       ("R/HR",    lambda v: f"{v:.2f}"),
+    "non_hr_run_pct": ("NonHR%",  lambda v: f"{v:.1f}%"),
+    "lob_g":          ("LOB/G",   lambda v: f"{v:.2f}"),
+    "singles_g":      ("1B/G",    lambda v: f"{v:.2f}/G"),
+    "GB%":            ("GB%",     lambda v: f"{v:.1f}%"),
+    "IFH%":           ("IFH%",    lambda v: f"{v:.1f}%"),
+    "Contact%":       ("Cont%",   lambda v: f"{v:.1f}%"),
+}
 
 # FanGraphs abbreviation → MLB API full name
 TEAM_MAP_FG = {
@@ -419,39 +471,6 @@ def main():
     # then scale: category_score = (avg_rank / 30) * ceiling
     # FanGraphs stats used when available, skipped gracefully when not.
 
-    CATEGORIES = [
-        {
-            "key":     "baserunning",
-            "name":    "Stolen Bases & Baserunning",
-            "ceiling": 30,
-            "stats":   [("sb_g", False), ("sb_pct", False), ("XBT%", False), ("OOB", True)],
-        },
-        {
-            "key":     "situational",
-            "name":    "Situational Execution",
-            "ceiling": 25,
-            "stats":   [("sac_g", False), ("sf_g", False), ("risp_avg", False)],
-        },
-        {
-            "key":     "discipline",
-            "name":    "Plate Discipline",
-            "ceiling": 20,
-            "stats":   [("bb_pct", False), ("k_pct", True), ("Pace", False)],
-        },
-        {
-            "key":     "manufacturing",
-            "name":    "Manufacturing Runs",
-            "ceiling": 15,
-            "stats":   [("r_per_hr", False), ("non_hr_run_pct", False), ("lob_g", True)],
-        },
-        {
-            "key":     "contact",
-            "name":    "Contact & Profile",
-            "ceiling": 10,
-            "stats":   [("singles_g", False), ("GB%", False), ("IFH%", False), ("Contact%", False)],
-        },
-    ]
-
     df["sbpi"] = 0.0
     for cat in CATEGORIES:
         cols = [s[0] for s in cat["stats"]]
@@ -459,6 +478,12 @@ def main():
         score = category_score(df, cols, invs, cat["ceiling"])
         df[f"cat_{cat['key']}"] = score
         df["sbpi"] += score
+
+    # Store individual stat rank scores (30=best, 1=worst) for "best stat" display
+    for cat in CATEGORIES:
+        for col, inverse in cat["stats"]:
+            if col in df.columns and df[col].notna().sum() >= 5:
+                df[f"rnk_{col}"] = rank_score(df[col], inverse=inverse)
 
     df = df.sort_values("sbpi", ascending=False).reset_index(drop=True)
     df["rank"] = df.index + 1
@@ -875,28 +900,36 @@ def generate_social_graphics(df, week_num, today, small_sample, avg_games, fg_av
         if pd.notna(sb_pct): sb_val += f" ({sb_pct:.0f}%)"
         risp_val = f".{int(round(risp*1000)):03d}" if pd.notna(risp) and risp > 0 else "—"
 
-        sac_g  = row.get("sac_g",  0) or 0
-        sf_g   = row.get("sf_g",   0) or 0
-        bb_pct = row.get("bb_pct", 0) or 0
-        k_pct  = row.get("k_pct",  0) or 0
-        risp   = row.get("risp_avg")
-        risp_val = f".{int(round(risp*1000)):03d}" if pd.notna(risp) and risp > 0 else "—"
+        # For each category, find the stat this team ranks best in
+        def best_stat_in_cat(cat_def, row):
+            best_col, best_score = None, -1
+            for col, _ in cat_def["stats"]:
+                s = row.get(f"rnk_{col}")
+                if s is not None and pd.notna(s) and float(s) > best_score:
+                    best_score = float(s)
+                    best_col   = col
+            return best_col, best_score
 
-        # Category scores (out of ceiling)
-        sc_base = row.get("cat_baserunning",   0) or 0
-        sc_sit  = row.get("cat_situational",   0) or 0
-        sc_disc = row.get("cat_discipline",    0) or 0
-        sc_mfg  = row.get("cat_manufacturing", 0) or 0
-        sc_cnt  = row.get("cat_contact",       0) or 0
+        CAT_LABELS = {
+            "baserunning":   "BASERUN",
+            "situational":   "SIT",
+            "discipline":    "DISCIP",
+            "manufacturing": "MFG RNS",
+            "contact":       "CONTACT",
+        }
 
-        # category · key stat value · score/ceiling
-        stats5 = [
-            ("BASERUN",  sb_val,              f"{sc_base:.1f}/30"),
-            ("SIT",      f"{sac_g:.2f}B  {sf_g:.2f}SF  {risp_val}RISP", f"{sc_sit:.1f}/25"),
-            ("DISCIP",   f"{bb_pct:.1f}%BB  {k_pct:.1f}%K",             f"{sc_disc:.1f}/20"),
-            ("MFG RUNS", f"{row.get('r_per_hr', 0) or 0:.2f}R/HR",      f"{sc_mfg:.1f}/15"),
-            ("CONTACT",  f"{(row.get('singles_g', 0) or 0):.2f}1B/G",   f"{sc_cnt:.1f}/10"),
-        ]
+        stats5 = []
+        for cat in CATEGORIES:
+            best_col, best_score = best_stat_in_cat(cat, row)
+            cat_lbl = CAT_LABELS[cat["key"]]
+            if best_col and best_col in STAT_META:
+                stat_lbl, fmt_fn = STAT_META[best_col]
+                raw_val = row.get(best_col)
+                val_str = fmt_fn(raw_val) if pd.notna(raw_val) else "—"
+                rnk_str = f"{int(best_score)}/30"
+                stats5.append((f"{cat_lbl}·{stat_lbl}", val_str, rnk_str))
+            else:
+                stats5.append((cat_lbl, "—", "—"))
 
         F_RNK  = gf(12, bold=True)
         stat_y = name_y + 34

@@ -1,0 +1,33 @@
+SMALL BALL POWER INDEX — SBPI Explainer
+Week 4 · April 16, 2026
+
+What is the SBPI?
+A weekly composite metric ranking all 30 MLB teams on how well they manufacture runs through contact, baserunning, and situational play — without relying on home runs. Higher SBPI = stronger small-ball identity.
+
+HOW IT'S SCORED (0–100 scale):
+
+⚾ CONTACT & DISCIPLINE — 25 pts
+Singles/G · Walk % · Strikeout % (lower=better) · Pitches/PA
+
+🏃 BASERUNNING & STOLEN BASES — 25 pts
+SB/G · SB Success % · Extra Bases Taken % · Outs on Base
+
+🎯 SITUATIONAL EXECUTION — 20 pts
+Sacrifice Bunts/G · Sac Flies/G · Batting Avg with RISP
+
+🏭 MANUFACTURING RUNS — 15 pts
+Runs per HR · % of Runs Without HR · LOB/G (lower=better)
+
+⛏ GROUND BALL PROFILE — 10 pts
+GB% · Infield Hit % · Overall Contact %
+
+🌟 SMALL BALL IDENTITY BONUS — 5 pts
+Top-10 in SB, SAC+SF, elite SB%, power-light offense
+
+SCORING METHOD:
+Each stat ranks all 30 teams. Best = 30 pts, worst = 1 pt.
+Scores averaged within each category and normalized to its ceiling.
+Categories sum to final SBPI out of 100.
+
+Data: MLB Stats API + FanGraphs via pybaseball
+Updated weekly · github.com/jamesonphilip/sbpi-rankings
