@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Small Ball Power Index (SBPI) — Weekly MLB Rankings
-Scores all 30 MLB teams on small-ball identity across 6 categories.
+Scores all 30 MLB teams on small-ball identity across 5 categories.
 Run: python3 sbpi_rankings.py
 """
 
@@ -26,6 +26,8 @@ import pandas as pd
 import numpy as np
 from datetime import date
 from tabulate import tabulate
+
+from movers import load_previous, movers_lines
 
 # ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -571,10 +573,12 @@ def main():
     # Movers
     lines.append("## 📈 Week-Over-Week Movers")
     lines.append("")
-    lines.append(
-        "*No prior-week data stored yet. Re-run this script weekly to track movement. "
-        "The output .md file is timestamped for comparison.*"
-    )
+    current = {
+        SHORT_NAMES.get(row["team_name"], row["team_name"]): (int(row["rank"]), row["sbpi"])
+        for _, row in df.iterrows()
+    }
+    prev_date, previous = load_previous(OUT_DIR, TODAY, hdrs)
+    lines.extend(movers_lines(current, previous, prev_date))
     lines.append("")
 
     # Play of the week
