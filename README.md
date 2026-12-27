@@ -39,9 +39,24 @@ Each run writes these files next to the script, each stamped with the run date:
 
 | File | Contents |
 |---|---|
-| `sbpi_rankings_YYYY-MM-DD.md` | Full rankings table with category scores and the methodology |
+| `sbpi_rankings_YYYY-MM-DD.md` | Full rankings table with category scores, week-over-week movers and the methodology |
 | `sbpi_top10_YYYY-MM-DD.png` | Top-10 card |
 | `sbpi_1to15_YYYY-MM-DD.png`, `sbpi_16to30_YYYY-MM-DD.png` | Full rankings split into two cards |
 | `sbpi_explainer_YYYY-MM-DD.png` / `.txt` | What SBPI is and how it's scored |
 
 Past weeks' output is committed to the repo.
+
+### Week-over-week movers
+
+The report lists the five biggest risers and fallers by rank, with each team's change in SBPI. `movers.py` gets last week's numbers from the `sbpi_rankings_*.md` files next to the script, so keep those files in place.
+
+- It compares with the report closest to seven days old, so an extra midweek run doesn't replace the weekly comparison.
+- Only reports from the same season count. Reports with different category columns, such as April 6, 2026, used an older scoring model and are skipped.
+
+## Tests
+
+The movers code uses only the standard library, so its tests run without installing anything:
+
+```bash
+python3 -m unittest
+```
