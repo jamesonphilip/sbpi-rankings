@@ -138,7 +138,7 @@ async function loadHistory() {
     el("li", {},
       el("a", { href: `?result=${item.id}`, "data-id": item.id, onclick: openPast },
         item.title,
-        el("small", {}, `${item.start ? "" : "Season to date, "}${item.leader} first`)))));
+        el("small", {}, `${item.leader} first`)))));
   document.querySelector(".history").hidden = !state.history.length;
   markHistory();
 }
@@ -235,13 +235,15 @@ function section(data) {
 function showResult(result) {
   state.shown = result;
   const caution = result.notes.filter((n) => n.startsWith("Small sample") || n.startsWith("Missing teams") || n.startsWith("RISP"));
-  const notes = result.notes.filter((n) => !caution.includes(n));
-  if (!result.current_model) notes.unshift("Scored with an earlier version of the index, so don't compare it with later results.");
+  let notes = result.notes.filter((n) => !caution.includes(n));
+  // The scoring key below says which stats those are.
+  if (result.current_model) notes = notes.map((n) => (n.startsWith("FanGraphs") ? "Scored without FanGraphs stats." : n));
+  else notes.unshift("Scored with an earlier version of the index, so don't compare it with later results.");
 
   resultEl.setAttribute("aria-busy", "false");
   resultEl.replaceChildren(
     el("div", { class: "result-head" },
-      el("div", {}, el("h2", {}, result.title), result.start ? null : el("p", {}, "Season to date")),
+      el("h2", {}, result.title),
       el("button", { type: "button", onclick: copyReport }, "Copy report")),
     ...caution.map((n) => el("p", { class: "caution" }, n.replace(" — ", ": "))),
     rankingsTable(result),

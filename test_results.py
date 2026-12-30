@@ -15,7 +15,7 @@ class CommittedReports(unittest.TestCase):
     def test_lists_weekly_reports_with_their_leader(self):
         found = {r["id"]: r for r in self.results.list()}
         self.assertEqual(found["2026-04-16"]["leader"], "TB Rays")
-        self.assertEqual(found["2026-04-16"]["title"], "Apr 16, 2026")
+        self.assertEqual(found["2026-04-16"]["title"], "Through Apr 16, 2026")
         self.assertIsNone(found["2026-04-16"]["start"])
 
     def test_reads_every_team_and_the_exact_report(self):

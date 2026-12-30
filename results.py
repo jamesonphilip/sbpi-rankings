@@ -39,9 +39,9 @@ def _short(day, year=True):
 
 
 def _describe(result_id, start, end):
-    """Name a result by its dates. Weekly reports have no start."""
+    """Name a result by its dates. Weekly reports cover the season to date."""
     if start is None:
-        title = _short(end)
+        title = f"Through {_short(end)}"
     elif start == end:
         title = _short(end)
     else:
