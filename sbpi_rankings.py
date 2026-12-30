@@ -5,12 +5,17 @@ Scores all 30 MLB teams on small-ball identity across 5 categories.
 Run: python3 sbpi_rankings.py
 """
 
+import importlib.util
 import subprocess
 import sys
 
 def install_packages():
-    packages = ["pybaseball", "pandas", "requests", "numpy", "tabulate", "Pillow"]
-    print("Checking/installing dependencies...")
+    modules  = {"pybaseball": "pybaseball", "pandas": "pandas", "requests": "requests",
+                "numpy": "numpy", "tabulate": "tabulate", "Pillow": "PIL"}
+    packages = [pkg for pkg, module in modules.items() if not importlib.util.find_spec(module)]
+    if not packages:
+        return
+    print("Installing dependencies...")
     subprocess.check_call(
         [sys.executable, "-m", "pip", "install"] + packages
         + ["-q", "--break-system-packages"],
@@ -24,7 +29,7 @@ import os
 import requests
 import pandas as pd
 import numpy as np
-from datetime import date
+from datetime import date, timedelta
 from tabulate import tabulate
 
 from movers import load_previous, movers_lines
@@ -158,7 +163,33 @@ SHORT_NAMES = {
     "Washington Nationals":  "WSH Nationals",
 }
 
+class RankingsError(Exception):
+    """The rankings can't be produced. The message is written for the reader."""
+
+
 # ── MLB Stats API ─────────────────────────────────────────────────────────────
+
+def stats_query(season, window=None):
+    """Query string for team hitting: the whole season, or a (start, end) window."""
+    if window is None:
+        return f"stats=season&group=hitting&season={season}&gameType=R"
+    start, end = window
+    return (f"stats=byDateRange&startDate={start}&endDate={end}"
+            f"&group=hitting&season={season}&gameType=R")
+
+
+def fetch_season_dates(season):
+    """Return (first, last) day of the regular season, or None if it can't be read."""
+    try:
+        r = requests.get(f"{MLB_API}/seasons/{season}?sportId=1", timeout=TIMEOUT)
+        r.raise_for_status()
+        info = r.json()["seasons"][0]
+        return (date.fromisoformat(info["regularSeasonStartDate"]),
+                date.fromisoformat(info["regularSeasonEndDate"]))
+    except (requests.RequestException, ValueError, KeyError, IndexError) as e:
+        print(f"  [WARN] Season dates: {e}")
+        return None
+
 
 def get_mlb_team_ids(season):
     """Return list of (teamId, teamName) for all 30 active MLB teams."""
@@ -189,19 +220,15 @@ def get_mlb_team_ids(season):
     return unique
 
 
-def get_team_hitting_stats(team_id, team_name, season):
-    """Fetch season aggregate hitting stats for a single team."""
+def get_team_hitting_stats(team_id, team_name, season, window=None):
+    """Fetch hitting totals for a single team. None means it has no games there."""
     url = (
         f"{MLB_API}/teams/{team_id}/stats"
-        f"?stats=season&group=hitting&season={season}&gameType=R"
+        f"?{stats_query(season, window)}"
     )
-    try:
-        r = requests.get(url, timeout=TIMEOUT)
-        r.raise_for_status()
-        data = r.json()
-    except Exception as e:
-        print(f"  [WARN] {team_name}: {e}")
-        return None
+    r = requests.get(url, timeout=TIMEOUT)
+    r.raise_for_status()
+    data = r.json()
 
     for stat_block in data.get("stats", []):
         splits = stat_block.get("splits", [])
@@ -242,18 +269,18 @@ def get_team_hitting_stats(team_id, team_name, season):
     return None
 
 
-def get_risp_stats(team_id, team_name, season):
-    """Fetch RISP batting stats for a single team."""
+def get_risp_stats(team_id, team_name, season, window=None):
+    """Return (average, at-bats) with runners in scoring position for a single team."""
     url = (
         f"{MLB_API}/teams/{team_id}/stats"
-        f"?stats=season&group=hitting&season={season}&gameType=R&sitCodes=risp"
+        f"?{stats_query(season, window)}&sitCodes=risp"
     )
     try:
         r = requests.get(url, timeout=TIMEOUT)
         r.raise_for_status()
         data = r.json()
     except Exception:
-        return None
+        return None, 0
 
     for stat_block in data.get("stats", []):
         for split in stat_block.get("splits", []):
@@ -261,34 +288,47 @@ def get_risp_stats(team_id, team_name, season):
             ab = s.get("atBats", 0)
             h  = s.get("hits", 0)
             if ab > 0:
-                return h / ab
-    return None
+                return h / ab, ab
+    return None, 0
 
 
-def fetch_all_mlb_stats(season):
-    """Fetch hitting stats for all 30 MLB teams."""
+def fetch_all_mlb_stats(season, window=None):
+    """
+    Fetch hitting stats for all 30 MLB teams.
+
+    Teams without a game in the window are left out. Teams whose request failed
+    are left out too, and counted in the result's attrs["failed"].
+    """
     print(f"  Getting team list...")
     teams = get_mlb_team_ids(season)
     if not teams:
         return pd.DataFrame()
 
     print(f"  Found {len(teams)} teams. Fetching stats...")
-    rows = []
+    rows   = []
+    failed = 0
     for team_id, team_name in teams:
-        row = get_team_hitting_stats(team_id, team_name, season)
-        if row:
-            risp_avg = get_risp_stats(team_id, team_name, season)
-            row["risp_avg"] = risp_avg
+        try:
+            row = get_team_hitting_stats(team_id, team_name, season, window)
+        except Exception as e:
+            print(f"  [WARN] {team_name}: {e}")
+            failed += 1
+            continue
+        if row and row["games"]:
+            row["risp_avg"], row["risp_ab"] = get_risp_stats(team_id, team_name, season, window)
             rows.append(row)
 
-    return pd.DataFrame(rows)
+    df = pd.DataFrame(rows)
+    df.attrs["failed"] = failed
+    return df
 
 
-def fetch_standings(season):
-    """Return dict of teamId → 'W-L' string from MLB standings API."""
+def fetch_wins_losses(season, day=None):
+    """Return dict of teamId → (wins, losses), as of `day` if given."""
     records = {}
+    as_of   = f"&date={day}" if day else ""
     for league_id in [103, 104]:
-        url = f"{MLB_API}/standings?leagueId={league_id}&season={season}&standingsTypes=regularSeason"
+        url = f"{MLB_API}/standings?leagueId={league_id}&season={season}&standingsTypes=regularSeason{as_of}"
         try:
             r = requests.get(url, timeout=TIMEOUT)
             r.raise_for_status()
@@ -298,9 +338,25 @@ def fetch_standings(season):
                     w       = tr.get("wins", 0)
                     l       = tr.get("losses", 0)
                     if team_id:
-                        records[team_id] = f"{w}-{l}"
+                        records[team_id] = (w, l)
         except Exception as e:
             print(f"  [WARN] Standings fetch: {e}")
+    return records
+
+
+def fetch_standings(season, window=None):
+    """Return dict of teamId → 'W-L' string for the season, or for games in the window."""
+    if window is None:
+        return {team: f"{w}-{l}" for team, (w, l) in fetch_wins_losses(season).items()}
+
+    start, end = window
+    before  = fetch_wins_losses(season, start - timedelta(days=1))
+    after   = fetch_wins_losses(season, end)
+    records = {}
+    for team, (w, l) in after.items():
+        w0, l0 = before.get(team, (0, 0))
+        if w >= w0 and l >= l0:
+            records[team] = f"{w - w0}-{l - l0}"
     return records
 
 
@@ -359,19 +415,27 @@ def category_score(df, stat_cols, inverse_flags, ceiling):
     return (avg / 30) * ceiling
 
 
-# ── Main ──────────────────────────────────────────────────────────────────────
+# ── Rankings ──────────────────────────────────────────────────────────────────
 
-def main():
-    print(f"\n⚾ Small Ball Power Index — {TODAY.strftime('%B %d, %Y')}")
-    print("=" * 60)
+def compute_rankings(season, window=None):
+    """
+    Fetch and score every team. Returns (df, info).
 
+    With no window this is the season to date. A (start, end) window counts only
+    the games between those dates. FanGraphs is skipped for a window, because its
+    stats here cover whole seasons.
+    """
     # ── 1. MLB Stats API (one row per team) ───────────────────────
-    print(f"\n[1/2] MLB Stats API (season {SEASON})...")
-    mlb = fetch_all_mlb_stats(SEASON)
+    print(f"\n[1/2] MLB Stats API (season {season})...")
+    mlb = fetch_all_mlb_stats(season, window)
 
-    if mlb.empty or len(mlb) < 20:
-        print("  [ERROR] Could not fetch sufficient MLB hitting data. Exiting.")
-        sys.exit(1)
+    if len(mlb) < 20:
+        if mlb.attrs.get("failed", 30):
+            raise RankingsError("MLB's stats service didn't respond. Try again in a minute.")
+        if mlb.empty:
+            raise RankingsError("No regular season games in this timeframe.")
+        raise RankingsError(
+            f"Only {len(mlb)} of 30 teams played in this timeframe. Pick a longer one.")
 
     print(f"  Got {len(mlb)} teams.")
 
@@ -405,12 +469,21 @@ def main():
 
     # Fetch W-L records and merge on team_id
     print("  Fetching standings...")
-    standings = fetch_standings(SEASON)
+    standings = fetch_standings(season, window)
     mlb["record"] = mlb["team_id"].map(standings).fillna("—")
+    if window is not None:
+        # A record that doesn't add up to the games played isn't this timeframe's.
+        mlb["record"] = [
+            rec if rec != "—" and abs(sum(map(int, rec.split("-"))) - games) <= 1 else "—"
+            for rec, games in zip(mlb["record"], mlb["games"])
+        ]
 
     # ── 2. FanGraphs (optional enhancement) ───────────────────────
     print(f"\n[2/2] FanGraphs via pybaseball...")
-    fg_raw, fg_season, fg_note = fetch_fangraphs(SEASON)
+    if window is None:
+        fg_raw, fg_season, fg_note = fetch_fangraphs(season)
+    else:
+        fg_raw, fg_season, fg_note = pd.DataFrame(), None, " (whole seasons only, so not used for a timeframe)"
 
     fg_available = not fg_raw.empty
     extra_cols   = {}  # col_name → series aligned to mlb index
@@ -490,25 +563,69 @@ def main():
     df = df.sort_values("sbpi", ascending=False).reset_index(drop=True)
     df["rank"] = df.index + 1
 
-    # ── 4. Format output ──────────────────────────────────────────
-    lines = []
-    week_num = max(1, (TODAY - date(TODAY.year, 3, 20)).days // 7 + 1)
-    fg_src   = f"FanGraphs {fg_season}" if fg_available else "FanGraphs unavailable"
+    # MLB answers with the full batting line when it ignores the RISP filter.
+    has_risp = df["risp_ab"] > 0
+    return df, {
+        "window":       window,
+        "avg_games":    avg_games,
+        "small_sample": small_sample,
+        "fg_available": fg_available,
+        "fg_season":    fg_season,
+        "fg_note":      fg_note,
+        "risp_ignored": bool(has_risp.any() and (df["risp_ab"] == df["ab"])[has_risp].all()),
+    }
 
-    lines.append(f"# ⚾ Small Ball Power Index — Week {week_num}, {TODAY.strftime('%B %d, %Y')}")
-    lines.append(f"*Data: MLB Stats API + {fg_src}{fg_note}, as of {TODAY}*")
+
+HEADERS = ["Rank", "Team", "W-L", "SBPI", "Base (30)", "Sit (25)", "Disc (20)", "Mfg (15)", "Cnt (10)"]
+
+
+def week_number(day):
+    return max(1, (day - date(day.year, 3, 20)).days // 7 + 1)
+
+
+def long_date(day):
+    return f"{day.strftime('%B')} {day.day}, {day.year}"
+
+
+def build_report(df, info, today):
+    """Return the Markdown report for rankings from compute_rankings()."""
+    window       = info["window"]
+    avg_games    = info["avg_games"]
+    fg_available = info["fg_available"]
+    lines        = []
+    fg_src       = f"FanGraphs {info['fg_season']}" if fg_available else "FanGraphs unavailable"
+
+    if window is None:
+        lines.append(f"# ⚾ Small Ball Power Index — Week {week_number(today)}, {today.strftime('%B %d, %Y')}")
+        lines.append(f"*Data: MLB Stats API + {fg_src}{info['fg_note']}, as of {today}*")
+    else:
+        lines.append(f"# ⚾ Small Ball Power Index — {long_date(window[0])} to {long_date(window[1])}")
+        lines.append(f"*Data: MLB Stats API, games in this timeframe only, as of {today}*")
     lines.append("")
 
-    if small_sample:
+    if info["small_sample"]:
+        volatile = "Rankings are volatile early-season indicators." if window is None else "Rankings are volatile."
         lines.append(
             f"> ⚠️ **Small sample warning** — teams have played a median of "
-            f"{avg_games:.0f} games. Rankings are volatile early-season indicators."
+            f"{avg_games:.0f} games. {volatile}"
+        )
+        lines.append("")
+
+    if len(df) < 30:
+        lines.append(f"> ⚠️ **Missing teams** — only {len(df)} of 30 teams have stats here.")
+        lines.append("")
+
+    if info["risp_ignored"]:
+        lines.append(
+            "> ⚠️ **RISP is overall batting average** — MLB returned each team's full batting "
+            "line instead of its at-bats with runners in scoring position."
         )
         lines.append("")
 
     if not fg_available:
+        reason = "FanGraphs unavailable" if window is None else "FanGraphs not used for a timeframe"
         lines.append(
-            "> ⚠️ **FanGraphs unavailable** — XBT%, OOB, GB%, IFH%, Contact%, and Pitches/PA "
+            f"> ⚠️ **{reason}** — XBT%, OOB, GB%, IFH%, Contact%, and Pitches/PA "
             "are skipped. Affected categories scored on available MLB Stats API stats only."
         )
         lines.append("")
@@ -531,8 +648,7 @@ def main():
             f"{row['cat_contact']:.1f}",
         ])
 
-    hdrs = ["Rank", "Team", "W-L", "SBPI", "Base (30)", "Sit (25)", "Disc (20)", "Mfg (15)", "Cnt (10)"]
-    lines.append(tabulate(table_rows, headers=hdrs, tablefmt="github"))
+    lines.append(tabulate(table_rows, headers=HEADERS, tablefmt="github"))
     lines.append("")
 
     def fmt_pct(val, scale=1):
@@ -570,16 +686,17 @@ def main():
         )
         lines.append("")
 
-    # Movers
-    lines.append("## 📈 Week-Over-Week Movers")
-    lines.append("")
-    current = {
-        SHORT_NAMES.get(row["team_name"], row["team_name"]): (int(row["rank"]), row["sbpi"])
-        for _, row in df.iterrows()
-    }
-    prev_date, previous = load_previous(OUT_DIR, TODAY, hdrs)
-    lines.extend(movers_lines(current, previous, prev_date))
-    lines.append("")
+    # Movers: the weekly reports are season to date, so a window can't be compared
+    if window is None:
+        lines.append("## 📈 Week-Over-Week Movers")
+        lines.append("")
+        current = {
+            SHORT_NAMES.get(row["team_name"], row["team_name"]): (int(row["rank"]), row["sbpi"])
+            for _, row in df.iterrows()
+        }
+        prev_date, previous = load_previous(OUT_DIR, today, HEADERS)
+        lines.extend(movers_lines(current, previous, prev_date))
+        lines.append("")
 
     # Play of the week
     lines.append("## 🎯 Small Ball Play of the Week")
@@ -607,7 +724,21 @@ def main():
     lines.append("")
     lines.append("*Scoring: stats rank all 30 teams (best=30, worst=1). Ranks averaged within each category, normalized to category ceiling. All five categories sum to SBPI out of 100.*")
 
-    output = "\n".join(lines)
+    return "\n".join(lines)
+
+
+# ── Main ──────────────────────────────────────────────────────────────────────
+
+def main():
+    print(f"\n⚾ Small Ball Power Index — {TODAY.strftime('%B %d, %Y')}")
+    print("=" * 60)
+
+    try:
+        df, info = compute_rankings(SEASON)
+    except RankingsError as e:
+        print(f"  [ERROR] {e}")
+        sys.exit(1)
+    output = build_report(df, info, TODAY)
 
     # Print
     print("\n" + "=" * 60)
@@ -621,7 +752,8 @@ def main():
 
     # Generate social graphics
     print("\nGenerating social graphics...")
-    generate_social_graphics(df, week_num, TODAY, small_sample, avg_games, fg_available)
+    generate_social_graphics(df, week_number(TODAY), TODAY, info["small_sample"],
+                             info["avg_games"], info["fg_available"])
 
 
 
