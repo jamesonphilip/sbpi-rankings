@@ -62,7 +62,7 @@ class SavedRuns(unittest.TestCase):
     def test_movers_keep_the_date_they_compare_with(self):
         run = self.results.get(self.results.save(date(2026, 6, 1), date(2026, 6, 30), self.report("A")))
         self.assertEqual(run["sections"], [{
-            "title": "Week-Over-Week Movers", "caption": "Change in rank since the April 16 report.",
+            "title": "Movers", "caption": "Change in rank since the April 16 report.",
             "columns": ["Team", "Move"], "rows": [["A", "▲ 3"]]}])
 
 

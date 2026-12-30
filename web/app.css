@@ -100,14 +100,13 @@ table { width: 100%; border-collapse: separate; border-spacing: 0; font-variant-
 th, td { height: 34px; padding: 4px 8px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
 thead th { color: var(--muted); font-size: var(--small); font-weight: 400; vertical-align: bottom; }
 thead th span { display: block; }
-.rank { width: 1%; padding-left: var(--gap); color: var(--muted); }
 .team { text-align: left; font-weight: 400; }
 .sbpi { font-weight: 600; }
 td.sbpi { color: var(--gold); }
 tbody tr:hover > * { background: var(--raised); }
 
 .rankings .rank, .rankings .team { position: sticky; z-index: 1; background: var(--bg); }
-.rankings .rank { left: 0; width: 60px; min-width: 60px; max-width: 60px; }
+.rankings .rank { left: 0; padding-left: var(--gap); color: var(--muted); width: 60px; min-width: 60px; max-width: 60px; }
 .rankings .team { left: 60px; padding-left: 0; }
 
 .sections { display: grid; gap: 24px 40px; margin-top: 24px; }
@@ -152,7 +151,7 @@ tbody tr:hover > * { background: var(--raised); }
   .history-toggle { display: none; }
   .history ul, .history-toggle[aria-expanded="true"] + ul { display: block; margin: 0; }
   .scroll { margin: 0; }
-  .rank { padding-left: 8px; }
+  .rankings .rank { padding-left: 8px; }
 }
 
 @media (min-width: 1200px) {

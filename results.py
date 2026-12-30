@@ -93,7 +93,7 @@ def parse_report(text):
     for section in sections:
         if section["title"] in HIDDEN_SECTIONS:
             continue
-        title = section["title"].split(" — ")[0]
+        title = section["title"].split(" — ")[0].removeprefix("Week-Over-Week ")
         if any(l.startswith("|") for l in section["lines"]):
             table = [_cells(l) for l in section["lines"] if l.startswith("|")]
             caption = next((_plain(l) for l in section["lines"] if l.startswith("*")), "")
