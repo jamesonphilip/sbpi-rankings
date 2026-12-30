@@ -76,6 +76,11 @@ class Rankings(FakeData):
         self.mlb.ignores_risp = True
         self.assertIn("RISP is overall", sbpi.build_report(*sbpi.compute_rankings(2026, window), TODAY))
 
+    def test_refuses_stats_from_outside_the_timeframe(self):
+        self.mlb.ignores_dates = True
+        with self.assertRaisesRegex(sbpi.RankingsError, "outside this timeframe"):
+            sbpi.compute_rankings(2026, (date(2026, 6, 1), date(2026, 6, 30)))
+
     def test_too_few_teams(self):
         with self.assertRaisesRegex(sbpi.RankingsError, "Only 10 of 30 teams"):
             sbpi.compute_rankings(2026, (date(2026, 7, 14), date(2026, 7, 14)))

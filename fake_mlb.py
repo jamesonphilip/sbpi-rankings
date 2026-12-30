@@ -6,7 +6,7 @@ fixed batting line per day, so any timeframe adds up the same way every time.
 """
 
 import random
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from urllib.parse import parse_qs, urlparse
 
 import requests
@@ -46,6 +46,11 @@ def games(team, start, end):
         day += timedelta(days=1)
 
 
+def read_date(text):
+    """MLB documents its dates as MM/DD/YYYY, so take no other form."""
+    return datetime.strptime(text, "%m/%d/%Y").date()
+
+
 def total(lines):
     out = {}
     for line in lines:
@@ -66,12 +71,13 @@ class Response:
 
 
 class FakeMLB:
-    """Use as requests.get. Set `down` to fail, `ignores_risp` to drop that filter."""
+    """Use as requests.get. Set `down` to fail, or an `ignores_` flag to drop that filter."""
 
     def __init__(self, today=date(2026, 12, 30)):
         self.today        = today
         self.down         = False
         self.ignores_risp = False
+        self.ignores_dates = False
         self.calls        = []
 
     def __call__(self, url, timeout=None):
@@ -93,7 +99,7 @@ class FakeMLB:
             return {"teams": [{"id": i, "name": n, "sport": {"id": 1}, "league": {"name": "American League"}}
                               for i, n in enumerate(NAMES, 1)]}
         if path == "/standings":
-            end  = date.fromisoformat(query.get("date", self.today.isoformat()))
+            end  = read_date(query["date"]) if "date" in query else self.today
             half = range(1, 16) if query["leagueId"] == "103" else range(16, 31)
             records = []
             for team in half:
@@ -102,8 +108,9 @@ class FakeMLB:
             return {"records": [{"teamRecords": records}]}
 
         team  = int(path.split("/")[2])
-        start = date.fromisoformat(query.get("startDate", "2026-01-01"))
-        end   = date.fromisoformat(query.get("endDate", self.today.isoformat()))
+        start, end = SEASON_START, self.today
+        if "startDate" in query and not self.ignores_dates:
+            start, end = read_date(query["startDate"]), read_date(query["endDate"])
         found = list(games(team, start, end)) if query["season"] == "2026" else []
         if not found:
             return {"stats": [{"splits": []}]}

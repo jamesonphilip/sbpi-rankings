@@ -169,12 +169,17 @@ class RankingsError(Exception):
 
 # ── MLB Stats API ─────────────────────────────────────────────────────────────
 
+def api_date(day):
+    """MLB documents its dates as MM/DD/YYYY."""
+    return day.strftime("%m/%d/%Y")
+
+
 def stats_query(season, window=None):
     """Query string for team hitting: the whole season, or a (start, end) window."""
     if window is None:
         return f"stats=season&group=hitting&season={season}&gameType=R"
     start, end = window
-    return (f"stats=byDateRange&startDate={start}&endDate={end}"
+    return (f"stats=byDateRange&startDate={api_date(start)}&endDate={api_date(end)}"
             f"&group=hitting&season={season}&gameType=R")
 
 
@@ -326,7 +331,7 @@ def fetch_all_mlb_stats(season, window=None):
 def fetch_wins_losses(season, day=None):
     """Return dict of teamId → (wins, losses), as of `day` if given."""
     records = {}
-    as_of   = f"&date={day}" if day else ""
+    as_of   = f"&date={api_date(day)}" if day else ""
     for league_id in [103, 104]:
         url = f"{MLB_API}/standings?leagueId={league_id}&season={season}&standingsTypes=regularSeason{as_of}"
         try:
@@ -436,6 +441,13 @@ def compute_rankings(season, window=None):
             raise RankingsError("No regular season games in this timeframe.")
         raise RankingsError(
             f"Only {len(mlb)} of 30 teams played in this timeframe. Pick a longer one.")
+
+    if window is not None:
+        # Room for a few doubleheaders. More games than that means MLB ignored the dates.
+        days = (window[1] - window[0]).days + 1
+        if mlb["games"].median() > days + days // 7 + 2:
+            raise RankingsError(
+                "MLB sent stats from outside this timeframe, so the rankings would be wrong. Nothing was saved.")
 
     print(f"  Got {len(mlb)} teams.")
 
