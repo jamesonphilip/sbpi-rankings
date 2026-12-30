@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0a1628">
+<title>Small Ball Power Index</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="top">
+  <h1>Small Ball Power Index</h1>
+  <form id="run-form" novalidate>
+    <div class="picks" id="picks" role="group" aria-label="Timeframe shortcuts"></div>
+    <label>Start <input type="date" id="start" required></label>
+    <label>End <input type="date" id="end" required></label>
+    <button type="submit" class="primary" id="run">Run rankings</button>
+    <p class="error" id="error" role="alert" hidden></p>
+  </form>
+</header>
+
+<div class="layout">
+  <nav class="history" aria-labelledby="history-title">
+    <h2 id="history-title">Past results</h2>
+    <button type="button" class="history-toggle" id="history-toggle" aria-expanded="false" aria-controls="history-list">Past results</button>
+    <ul id="history-list"></ul>
+  </nav>
+
+  <main id="result" aria-busy="true"></main>
+</div>
+
+<p class="visually-hidden" id="status" role="status"></p>
+
+<template id="scoring">
+  <details class="scoring">
+    <summary>How scoring works</summary>
+    <p>Each stat ranks all 30 teams. A team's ranks are averaged within a category and scaled to its points. The five categories add up to 100.</p>
+    <dl>
+      <dt>Baserunning, 30</dt><dd>Steals per game, steal success rate, extra bases taken*, outs on base*</dd>
+      <dt>Situational, 25</dt><dd>Sacrifice bunts per game, sacrifice flies per game, average with runners in scoring position</dd>
+      <dt>Discipline, 20</dt><dd>Walk rate, strikeout rate, pitches per plate appearance*</dd>
+      <dt>Manufacturing, 15</dt><dd>Runs per home run, share of runs not from home runs, runners left on base per game</dd>
+      <dt>Contact, 10</dt><dd>Singles per game, ground ball rate*, infield hit rate*, contact rate*</dd>
+    </dl>
+    <p>* From FanGraphs. Counted only for a full season, and only when FanGraphs is available.</p>
+  </details>
+</template>
+
+<script src="app.js"></script>
+</body>
+</html>
