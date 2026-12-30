@@ -274,6 +274,16 @@ def get_team_hitting_stats(team_id, team_name, season, window=None):
     return None
 
 
+def ignores_dates(team, season, day):
+    """True if MLB answers a request for one day with more games than a day can hold."""
+    try:
+        stats = get_team_hitting_stats(team["team_id"], team["team_name"], season, (day, day))
+    except (requests.RequestException, ValueError) as e:
+        print(f"  [WARN] Date check: {e}")
+        raise RankingsError("MLB's stats service didn't respond. Try again in a minute.")
+    return stats is not None and stats["games"] > 2
+
+
 def get_risp_stats(team_id, team_name, season, window=None):
     """Return (average, at-bats) with runners in scoring position for a single team."""
     url = (
@@ -443,9 +453,7 @@ def compute_rankings(season, window=None):
             f"Only {len(mlb)} of 30 teams played in this timeframe. Pick a longer one.")
 
     if window is not None:
-        # Room for a few doubleheaders. More games than that means MLB ignored the dates.
-        days = (window[1] - window[0]).days + 1
-        if mlb["games"].median() > days + days // 7 + 2:
+        if ignores_dates(mlb.iloc[0], season, window[0]):
             raise RankingsError(
                 "MLB sent stats from outside this timeframe, so the rankings would be wrong. Nothing was saved.")
 
