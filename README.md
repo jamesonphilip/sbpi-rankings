@@ -25,13 +25,36 @@ Five categories add up to 100 points:
 - [MLB Stats API](https://statsapi.mlb.com) for team hitting, RISP splits and standings
 - FanGraphs via [`pybaseball`](https://github.com/jldbc/pybaseball), optional
 
-## Usage
+## The screen
+
+Run the rankings for any timeframe, look back at past results and copy the report:
+
+```bash
+python3 app.py
+```
+
+It opens at `http://localhost:8000`. To use it from a phone on the same Wi-Fi, start it with `--phone` and open the address it prints:
+
+```bash
+python3 app.py --phone
+```
+
+With `--phone`, anyone on that network can open the screen while it runs. The computer has to stay on and running `app.py`.
+
+- **Timeframe:** pick a shortcut or enter two dates in the same season, 1998 or later. Only regular season games count.
+- **Whole season:** a timeframe that covers the season so far gives the same report as the script below. A shorter one counts only the games between its dates and leaves out FanGraphs, whose stats here cover whole seasons.
+- **Past results:** every run is saved in `runs/` on your computer, which git ignores. Weekly reports in the repo are listed too. Running the same dates again replaces the earlier run.
+- **Copy report:** copies the full Markdown report.
+
+`app.py` serves the page in `web/`, `results.py` reads and saves the reports, and `sbpi_rankings.py` does the ranking.
+
+## The weekly script
 
 ```bash
 python3 sbpi_rankings.py
 ```
 
-When it starts, the script installs its dependencies (`pybaseball`, `pandas`, `requests`, `numpy`, `tabulate`, `Pillow`) with `pip install --break-system-packages`. If you'd rather not change your system Python, run it inside a virtual environment.
+When it starts, the script or the screen installs any missing dependencies (`pybaseball`, `pandas`, `requests`, `numpy`, `tabulate`, `Pillow`) with `pip install --break-system-packages`. If you'd rather not change your system Python, run it inside a virtual environment.
 
 ## Output
 
@@ -55,8 +78,8 @@ The report lists the five biggest risers and fallers by rank, with each team's c
 
 ## Tests
 
-The movers code uses only the standard library, so its tests run without installing anything:
-
 ```bash
 python3 -m unittest
 ```
+
+The tests use the made-up season in `fake_mlb.py`, not live data. The ones for rankings and the screen are skipped until the dependencies are installed.
