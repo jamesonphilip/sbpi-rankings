@@ -12,7 +12,7 @@
   --small: 0.8125rem;
   --radius: 4px;
   --gap: 16px;
-  --height: 40px;
+  --height: 44px;
 }
 
 * { box-sizing: border-box; }
@@ -88,7 +88,7 @@ label input { display: block; margin-top: 4px; color: var(--text); }
 
 /* Result */
 main { min-width: 0; padding: var(--gap); }
-.result-head { display: flex; align-items: center; justify-content: space-between; gap: var(--gap); margin-bottom: 12px; }
+.result-head { display: flex; align-items: center; justify-content: space-between; gap: var(--gap); min-height: 44px; margin-bottom: 12px; }
 .result-head p { color: var(--muted); font-size: var(--small); }
 .result-head button { flex: none; min-width: 7.5rem; }
 .caution { margin-bottom: 12px; }
@@ -107,8 +107,8 @@ td.sbpi { color: var(--gold); }
 tbody tr:hover > * { background: var(--raised); }
 
 .rankings .rank, .rankings .team { position: sticky; z-index: 1; background: var(--bg); }
-.rankings .rank { left: 0; width: 52px; min-width: 52px; max-width: 52px; }
-.rankings .team { left: 52px; padding-left: 0; }
+.rankings .rank { left: 0; width: 60px; min-width: 60px; max-width: 60px; }
+.rankings .team { left: 60px; padding-left: 0; }
 
 .sections { display: grid; gap: 24px 40px; margin-top: 24px; }
 .sections h3 { margin-bottom: 4px; }

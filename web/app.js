@@ -314,8 +314,9 @@ async function start() {
   setTimeframe(`${today.slice(0, 4)}-03-01`, today);
   $("start").max = $("end").max = today;
   $("run-form").addEventListener("submit", run);
-  $("start").addEventListener("input", markPick);
-  $("end").addEventListener("input", markPick);
+  for (const id of ["start", "end"]) {
+    $(id).addEventListener("input", () => { showError(""); markPick(); });
+  }
   $("history-toggle").addEventListener("click", () =>
     toggleHistory($("history-toggle").getAttribute("aria-expanded") !== "true"));
   window.addEventListener("popstate", openFromAddress);
