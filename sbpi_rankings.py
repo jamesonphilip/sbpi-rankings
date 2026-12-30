@@ -169,12 +169,17 @@ class RankingsError(Exception):
 
 # ── MLB Stats API ─────────────────────────────────────────────────────────────
 
+def api_date(day):
+    """MLB documents its dates as MM/DD/YYYY."""
+    return day.strftime("%m/%d/%Y")
+
+
 def stats_query(season, window=None):
     """Query string for team hitting: the whole season, or a (start, end) window."""
     if window is None:
         return f"stats=season&group=hitting&season={season}&gameType=R"
     start, end = window
-    return (f"stats=byDateRange&startDate={start}&endDate={end}"
+    return (f"stats=byDateRange&startDate={api_date(start)}&endDate={api_date(end)}"
             f"&group=hitting&season={season}&gameType=R")
 
 
@@ -269,6 +274,16 @@ def get_team_hitting_stats(team_id, team_name, season, window=None):
     return None
 
 
+def ignores_dates(team, season, day):
+    """True if MLB answers a request for one day with more games than a day can hold."""
+    try:
+        stats = get_team_hitting_stats(team["team_id"], team["team_name"], season, (day, day))
+    except (requests.RequestException, ValueError) as e:
+        print(f"  [WARN] Date check: {e}")
+        raise RankingsError("MLB's stats service didn't respond. Try again in a minute.")
+    return stats is not None and stats["games"] > 2
+
+
 def get_risp_stats(team_id, team_name, season, window=None):
     """Return (average, at-bats) with runners in scoring position for a single team."""
     url = (
@@ -326,7 +341,7 @@ def fetch_all_mlb_stats(season, window=None):
 def fetch_wins_losses(season, day=None):
     """Return dict of teamId → (wins, losses), as of `day` if given."""
     records = {}
-    as_of   = f"&date={day}" if day else ""
+    as_of   = f"&date={api_date(day)}" if day else ""
     for league_id in [103, 104]:
         url = f"{MLB_API}/standings?leagueId={league_id}&season={season}&standingsTypes=regularSeason{as_of}"
         try:
@@ -436,6 +451,11 @@ def compute_rankings(season, window=None):
             raise RankingsError("No regular season games in this timeframe.")
         raise RankingsError(
             f"Only {len(mlb)} of 30 teams played in this timeframe. Pick a longer one.")
+
+    if window is not None:
+        if ignores_dates(mlb.iloc[0], season, window[0]):
+            raise RankingsError(
+                "MLB sent stats from outside this timeframe, so the rankings would be wrong. Nothing was saved.")
 
     print(f"  Got {len(mlb)} teams.")
 
